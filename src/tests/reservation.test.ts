@@ -9,7 +9,7 @@ import { test, type TestContext } from 'node:test';
 import express, { type Request, type Response } from 'express';
 import { handleError } from '../middleware/errorHandler';
 import { app } from '../app';
-import { issueToken } from '../middleware/auth';
+import { issueToken } from '../services/token.service';
 import { readJwtSecret } from '../config/environment';
 import { ResourceModel } from '../models/Resource.model';
 import { ReservationModel } from '../models/Reservation.model';

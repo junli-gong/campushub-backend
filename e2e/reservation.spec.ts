@@ -8,7 +8,7 @@ import {
   type Response,
 } from '@playwright/test';
 import type { CreateReservationRequest } from '../shared/contracts';
-import { issueToken } from '../src/middleware/auth';
+import { issueToken } from '../src/services/token.service';
 
 const e2eSecret = 'campushub-lab10-e2e-secret-at-least-32-characters';
 

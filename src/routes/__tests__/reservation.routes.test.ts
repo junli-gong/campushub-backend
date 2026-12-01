@@ -9,7 +9,7 @@ import {
 import assert from 'node:assert/strict';
 import request from 'supertest';
 import { app } from '../../app';
-import { issueToken } from '../../middleware/auth';
+import { issueToken } from '../../services/token.service';
 import { readJwtSecret } from '../../config/environment';
 import { startTestDatabase, type TestDatabase } from '../../test/setup';
 import { reservationInput as input } from '../../test/fixtures';

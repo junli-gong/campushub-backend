@@ -1,5 +1,5 @@
 import { readJwtSecret } from '../config/environment';
-import { issueToken } from '../middleware/auth';
+import { issueToken } from '../services/token.service';
 
 async function main(): Promise<void> {
   const userId = process.argv[2];

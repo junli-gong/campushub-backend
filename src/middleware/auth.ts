@@ -1,30 +1,7 @@
 import type { NextFunction, Request, Response } from 'express';
 import { readJwtSecret } from '../config/environment';
-import { validateIdentifier } from '../services/validation.service';
+import { verifyToken } from '../services/token.service';
 import { DomainError } from '../types/error';
-
-const issuer = 'campushub';
-const audience = 'campushub-reservations';
-const algorithm = 'HS256';
-const tokenLifetime = '2h';
-
-export async function issueToken(
-  userId: string,
-  secret: string,
-): Promise<string> {
-  validateIdentifier(userId, 'userId');
-  if (new TextEncoder().encode(secret).length < 32)
-    throw new Error('JWT secret must be at least 32 bytes');
-  const { SignJWT } = await import('jose');
-  return new SignJWT({})
-    .setProtectedHeader({ alg: algorithm, typ: 'JWT' })
-    .setSubject(userId)
-    .setIssuer(issuer)
-    .setAudience(audience)
-    .setIssuedAt()
-    .setExpirationTime(tokenLifetime)
-    .sign(new TextEncoder().encode(secret));
-}
 
 export async function requireAuth(
   request: Request,
@@ -41,21 +18,17 @@ export async function requireAuth(
     );
     return;
   }
+  let userId: string;
   try {
-    const { jwtVerify } = await import('jose');
-    const { payload } = await jwtVerify(
-      header.slice('Bearer '.length),
-      new TextEncoder().encode(readJwtSecret()),
-      { algorithms: [algorithm], issuer, audience, typ: 'JWT' },
-    );
-    const userId = validateIdentifier(payload.sub, 'subject');
-    response.locals['authenticatedUserId'] = userId;
-    next();
+    userId = await verifyToken(header.slice('Bearer '.length), readJwtSecret());
   } catch {
     next(
       new DomainError('UNAUTHENTICATED', 'A valid access token is required.'),
     );
+    return;
   }
+  response.locals['authenticatedUserId'] = userId;
+  next();
 }
 
 export function authenticatedUserId(response: Response): string {
@@ -68,6 +41,9 @@ export function authenticatedUserId(response: Response): string {
   return value;
 }
 
+// Creation and history must name the token's student. Confirm and cancel are
+// scoped in updateReservationStatus, which looks up { id, userId } inside the
+// booking transaction, so ownership is checked atomically with the change.
 export function assertIdentity(
   response: Response,
   requestedUserId: string,

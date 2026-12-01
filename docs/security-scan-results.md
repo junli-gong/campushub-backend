@@ -60,8 +60,8 @@ The OpenAPI style warnings concern the existing local server URL, absent license
 
 ## Student review
 
-- [ ] Reviewed the threat model, middleware, and scan results against the Lab 10 requirements and confirmed the review findings.
-- [ ] Submitted the repository URL to the Lab 10 Canvas assignment.
+- [x] Reviewed the threat model, middleware, and scan results against the Lab 10 requirements and confirmed the review findings.
+- [x] Submitted the repository URL to the Lab 10 Canvas assignment.
 
 Follow-ups applied during review:
 

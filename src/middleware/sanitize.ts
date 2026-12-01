@@ -2,6 +2,8 @@ import type { NextFunction, Request, Response } from 'express';
 import { DomainError } from '../types/error';
 
 // Reject operator and path keys before data reaches a MongoDB query.
+// Route params are not parsed yet at this app-level middleware; controllers
+// validate path IDs with validateIdentifier.
 // Never silently strip fields from a security-sensitive reservation request.
 function assertSafeKeys(value: unknown): void {
   const pending: unknown[] = [value];
@@ -36,7 +38,6 @@ export function sanitize(
   try {
     assertSafeKeys(request.body);
     assertSafeKeys(request.query);
-    assertSafeKeys(request.params);
     next();
   } catch (error: unknown) {
     next(error);

@@ -34,16 +34,38 @@ This heuristic warning concerns the ISO timestamp pattern. The function first re
 
 ## Functional and contract checks
 
-| Check                           | Result                                                                                                |
-| ------------------------------- | ----------------------------------------------------------------------------------------------------- |
-| `npm test`                      | 94/94 Jest tests and 24/24 Node regression tests passed, including JWT and cross-student access tests |
-| `npm run test:coverage`         | Passed; 100% statements and branches for the configured services/controllers scope                    |
-| `npm run build`                 | Passed                                                                                                |
-| `npm run contract:lint`         | Passed; six existing OpenAPI style warnings remain                                                    |
-| `npm --prefix client run check` | Passed                                                                                                |
-| `npm --prefix client test`      | 8/8 passed                                                                                            |
-| `npm --prefix client run build` | Passed                                                                                                |
-| `npx playwright test`           | 6/6 passed across Chromium, Firefox, and WebKit                                                       |
-| `npm run ci:check`              | 3/3 CI runner tests passed                                                                            |
+| Check                           | Result                                                                                                                                                       |
+| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `npm test`                      | 99/99 Jest tests and 24/24 Node regression tests passed, including JWT and cross-student access tests (94 before review; review added 5 token-service tests) |
+| `npm run test:coverage`         | Passed; 100% statements and branches for the configured services/controllers scope                                                                           |
+| `npm run build`                 | Passed                                                                                                                                                       |
+| `npm run contract:lint`         | Passed; six existing OpenAPI style warnings remain                                                                                                           |
+| `npm --prefix client run check` | Passed                                                                                                                                                       |
+| `npm --prefix client test`      | 8/8 passed                                                                                                                                                   |
+| `npm --prefix client run build` | Passed                                                                                                                                                       |
+| `npx playwright test`           | 6/6 passed across Chromium, Firefox, and WebKit                                                                                                              |
+| `npm run ci:check`              | 3/3 CI runner tests passed                                                                                                                                   |
 
 The OpenAPI style warnings concern the existing local server URL, absent license/health 4XX response, unused `User` schema, and two path ambiguity warnings; they do not invalidate the contract. `.github/workflows/ci.yml` now runs both high-severity audit gates during CI.
+
+## Review checks
+
+| Check                                | Observed result                                                                                                                                                                                                                                                                                                                              |
+| ------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Pre-lab lockfiles                    | `npm audit --package-lock-only` on the Lab 9 lockfiles reported backend 2 high (`body-parser`, `mongoose`) and 1 critical (`cross-spawn`), client 1 critical (`cross-spawn`). The four advisory IDs cited in the audit exist with those severities                                                                                           |
+| Current scans                        | Both audits exit 0 with no high or critical findings (26 and 9 moderate); ESLint has 0 errors and the one documented warning, with no disable comments                                                                                                                                                                                       |
+| Security mutations in a scratch copy | Each single change failed at least one test: status changes ignoring the owner, creation or history skipping the identity check, issuer/audience/type checks removed, expired tokens accepted, query or `$`/dotted keys not sanitized, and `requireAuth` not mounted. Before review, removing the issuer/audience/type checks went unnoticed |
+| Live API on a scratch port           | Missing tokens on POST and PATCH, an `alg: none` token, and unknown reservation routes returned 401; `type[$gt]` and repeated `type` returned 400; malformed JSON returned a generic 400 without internal details                                                                                                                            |
+| Final run                            | `check`, `build`, `npm test` (99 + 24), coverage 100%, `ci:check`, contract lint, client `check`, 8 tests and `build`, and Playwright 6/6 passed                                                                                                                                                                                             |
+
+## Student review
+
+- [ ] Reviewed the threat model, middleware, and scan results against the Lab 10 requirements and confirmed the review findings.
+- [ ] Submitted the repository URL to the Lab 10 Canvas assignment.
+
+Follow-ups applied during review:
+
+- Token signing and verification moved to `src/services/token.service.ts`, so the CLI, tests, and E2E no longer import middleware; new unit tests reject tokens with the wrong issuer, audience, or type.
+- The sanitizer no longer checks route params, which are empty at that point; controllers validate path IDs.
+- `AGENTS.md` again states the tenant rule and names where tokens are handled.
+- [security-audit.md](security-audit.md) explains why confirm/cancel ownership is enforced in the service query, and lists the missing staff role and the test-only secrets as residual risks.

@@ -44,6 +44,7 @@ export default defineConfig({
     {
       command: `node --require ts-node/register e2e/start-api.ts ${api.port}`,
       url: `${api.origin}/api/v1/health`,
+      env: { JWT_SECRET: 'campushub-lab10-e2e-secret-at-least-32-characters' },
       reuseExistingServer: false,
       timeout: 180_000,
       gracefulShutdown: { signal: 'SIGTERM', timeout: 10_000 },

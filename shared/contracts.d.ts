@@ -26,7 +26,9 @@ export type ErrorCode =
   | 'DOUBLE_BOOKING'
   | 'NOT_FOUND'
   | 'INTERNAL_ERROR'
-  | 'INVALID_TRANSITION';
+  | 'INVALID_TRANSITION'
+  | 'UNAUTHENTICATED'
+  | 'FORBIDDEN';
 
 export interface ErrorResponse {
   code: ErrorCode;

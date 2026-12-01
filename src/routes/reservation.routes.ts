@@ -1,3 +1,4 @@
+import { requireAuth } from '../middleware/auth';
 import { Router } from 'express';
 import {
   confirmReservationHandler,
@@ -7,6 +8,7 @@ import {
 } from '../controllers/reservation.controller';
 
 export const reservationRouter: Router = Router();
+reservationRouter.use('/reservations', requireAuth);
 reservationRouter.post('/reservations', createReservationHandler);
 reservationRouter.get(
   '/reservations/user/:userId',

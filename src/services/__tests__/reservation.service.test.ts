@@ -106,11 +106,15 @@ describe('reservation services with actual isolated MongoDB transactions', (): v
   });
   test('confirm, repeated confirm, cancel, repeated cancel and rebooking', async (): Promise<void> => {
     const result = await createReservation(input);
-    const confirmed = await updateReservationStatus(result.id, 'CONFIRMED');
-    expect(confirmed.status).toBe('CONFIRMED');
-    expect(await updateReservationStatus(result.id, 'CONFIRMED')).toEqual(
-      confirmed,
+    const confirmed = await updateReservationStatus(
+      result.id,
+      'CONFIRMED',
+      input.userId,
     );
+    expect(confirmed.status).toBe('CONFIRMED');
+    expect(
+      await updateReservationStatus(result.id, 'CONFIRMED', input.userId),
+    ).toEqual(confirmed);
     await expect(createReservation(input)).rejects.toMatchObject({
       code: 'DOUBLE_BOOKING',
     });
@@ -119,13 +123,17 @@ describe('reservation services with actual isolated MongoDB transactions', (): v
       { id: input.resourceId },
       { $set: { isAvailable: false } },
     );
-    const cancelled = await updateReservationStatus(result.id, 'CANCELLED');
-    expect(cancelled.status).toBe('CANCELLED');
-    expect(await updateReservationStatus(result.id, 'CANCELLED')).toEqual(
-      cancelled,
+    const cancelled = await updateReservationStatus(
+      result.id,
+      'CANCELLED',
+      input.userId,
     );
+    expect(cancelled.status).toBe('CANCELLED');
+    expect(
+      await updateReservationStatus(result.id, 'CANCELLED', input.userId),
+    ).toEqual(cancelled);
     await expect(
-      updateReservationStatus(result.id, 'CONFIRMED'),
+      updateReservationStatus(result.id, 'CONFIRMED', input.userId),
     ).rejects.toMatchObject({ code: 'INVALID_TRANSITION' });
     expect(await listUserReservations(input.userId)).toEqual([cancelled]);
     await ResourceModel.updateOne(
@@ -136,7 +144,7 @@ describe('reservation services with actual isolated MongoDB transactions', (): v
   });
   test('missing reservation and dangling references fail without partial writes', async (): Promise<void> => {
     await expect(
-      updateReservationStatus('missing', 'CANCELLED'),
+      updateReservationStatus('missing', 'CANCELLED', input.userId),
     ).rejects.toMatchObject({ code: 'NOT_FOUND' });
     const result = await createReservation(input);
     await ResourceModel.deleteOne({ id: input.resourceId });
@@ -144,7 +152,7 @@ describe('reservation services with actual isolated MongoDB transactions', (): v
       'missing resource',
     );
     await expect(
-      updateReservationStatus(result.id, 'CANCELLED'),
+      updateReservationStatus(result.id, 'CANCELLED', input.userId),
     ).rejects.toThrow('missing resource');
     expect(
       (await ReservationModel.findOne({ id: result.id }).orFail()).status,

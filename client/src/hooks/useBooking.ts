@@ -1,9 +1,15 @@
 import { useState } from 'react';
-import { createReservation, type Resource } from '../api/campushubApi';
+import {
+  createReservation,
+  type Resource,
+  type Reservation,
+} from '../api/campushubApi';
+import type { CreateReservationRequest } from '../../../shared/contracts';
 import { useReservationMutation } from './useReservationMutation';
 interface BookingOptions {
   resource: Resource | null;
   userId: string;
+  token: string;
   onCreated: () => void;
   onBusyChange: (busy: boolean) => void;
 }
@@ -20,13 +26,15 @@ interface BookingState {
 export function useBooking({
   resource,
   userId,
+  token,
   onCreated,
   onBusyChange,
 }: BookingOptions): BookingState {
   const [start, setStart] = useState('');
   const [end, setEnd] = useState('');
   const mutation = useReservationMutation({
-    execute: createReservation,
+    execute: (input: CreateReservationRequest): Promise<Reservation> =>
+      createReservation(input, token),
     successMessage: 'Reservation created. You can find it in My Bookings.',
     onBusyChange,
   });

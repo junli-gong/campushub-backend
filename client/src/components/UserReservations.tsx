@@ -4,11 +4,13 @@ import { useReservations } from '../hooks/useReservations';
 import styles from '../App.module.css';
 interface UserReservationsProps {
   userId: string;
+  token: string;
   revision: number;
   onBusyChange: (busy: boolean) => void;
 }
 export function UserReservations({
   userId,
+  token,
   revision,
   onBusyChange,
 }: UserReservationsProps): ReactElement {
@@ -22,7 +24,7 @@ export function UserReservations({
     success,
     refresh,
     cancel,
-  } = useReservations({ userId, revision, onBusyChange });
+  } = useReservations({ userId, token, revision, onBusyChange });
   return (
     <section
       id="my-bookings"

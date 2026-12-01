@@ -21,19 +21,21 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "check": "npm run typecheck && npm run lint && npm run format:check",
-    "test": "jest --runInBand && npm run test:regression",
+    "test": "NODE_OPTIONS=--experimental-vm-modules JWT_SECRET=campushub-lab10-test-secret-at-least-32-characters jest --runInBand && npm run test:regression",
     "contract:lint": "npx --yes @redocly/cli@2.55.0 lint docs/openapi.json",
     "seed": "node --env-file-if-exists=.env --require ts-node/register src/scripts/seed.ts",
     "db:up": "docker compose up -d && docker compose wait mongo-init",
     "db:down": "docker compose down",
-    "test:coverage": "jest --runInBand --coverage",
-    "test:regression": "node --require ts-node/register src/test/run-regression.ts",
+    "test:coverage": "NODE_OPTIONS=--experimental-vm-modules JWT_SECRET=campushub-lab10-test-secret-at-least-32-characters jest --runInBand --coverage",
+    "test:regression": "JWT_SECRET=campushub-lab10-test-secret-at-least-32-characters node --require ts-node/register src/test/run-regression.ts",
     "ci:check": "tsc -p .github/scripts && node --test .github/scripts/patch.test.ts",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "auth:token": "node --env-file-if-exists=.env --require ts-node/register src/scripts/mint-token.ts"
   },
   "dependencies": {
-    "express": "^5.2.1",
-    "mongoose": "^9.10.1"
+    "express": "5.3.0",
+    "jose": "6.2.19",
+    "mongoose": "9.13.1"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
@@ -44,6 +46,7 @@
     "@types/node": "^26.6.2",
     "@types/supertest": "^7.2.1",
     "eslint": "^10.11.0",
+    "eslint-plugin-security": "4.2.1",
     "jest": "^30.5.2",
     "mongodb-memory-server": "^11.3.0",
     "prettier": "^3.9.8",

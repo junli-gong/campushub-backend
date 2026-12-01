@@ -6,10 +6,12 @@ import { UserReservations } from './UserReservations';
 import styles from '../App.module.css';
 interface WorkspaceProps {
   userId: string;
+  token: string;
   onBusyChange: (busy: boolean) => void;
 }
 export function Workspace({
   userId,
+  token,
   onBusyChange,
 }: WorkspaceProps): ReactElement {
   const [selected, setSelected] = useState<Resource | null>(null);
@@ -31,12 +33,14 @@ export function Workspace({
           key={selected?.id ?? 'none'}
           resource={selected}
           userId={userId}
+          token={token}
           onCreated={(): void => setRevision(revision + 1)}
           onBusyChange={bookingBusy}
         />
       </div>
       <UserReservations
         userId={userId}
+        token={token}
         revision={revision}
         onBusyChange={onBusyChange}
       />

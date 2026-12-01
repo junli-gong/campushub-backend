@@ -105,10 +105,11 @@ export async function listUserReservations(
 export async function updateReservationStatus(
   id: string,
   status: 'CONFIRMED' | 'CANCELLED',
+  userId: string,
 ): Promise<Reservation> {
   return ResourceModel.db.transaction(
     async (session: ClientSession): Promise<Reservation> => {
-      const existing = await ReservationModel.findOne({ id })
+      const existing = await ReservationModel.findOne({ id, userId })
         .session(session)
         .exec();
       if (!existing)

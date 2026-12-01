@@ -44,11 +44,18 @@ function isReservation(value: unknown): value is Reservation {
     Number.isFinite(Date.parse(String(value['endTime'])))
   );
 }
-async function request(path: string, options?: RequestInit): Promise<unknown> {
+async function request(
+  path: string,
+  options?: RequestInit,
+  token?: string,
+): Promise<unknown> {
   let response: Response;
   try {
+    const headers = new Headers(options?.headers);
+    if (token !== undefined) headers.set('Authorization', `Bearer ${token}`);
     response = await fetch(`/api/v1${path}`, {
       ...options,
+      headers,
       signal: AbortSignal.timeout(15_000),
     });
   } catch {
@@ -102,14 +109,30 @@ export async function fetchResources(type?: string): Promise<Resource[]> {
     throw new Error('The service returned an invalid resource list.');
   return data;
 }
+export async function getIdentity(token: string): Promise<string> {
+  const data = await request('/auth/me', undefined, token);
+  if (
+    !record(data) ||
+    typeof data['userId'] !== 'string' ||
+    !/^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/.test(data['userId'])
+  )
+    throw new Error('The service returned an invalid identity.');
+  return data['userId'];
+}
+
 export async function createReservation(
   payload: CreateReservationRequest,
+  token: string,
 ): Promise<Reservation> {
-  const data = await request('/reservations', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(payload),
-  });
+  const data = await request(
+    '/reservations',
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    },
+    token,
+  );
   if (!isReservation(data))
     throw new Error(
       'The service returned an invalid reservation. Refresh My Bookings before retrying.',
@@ -118,9 +141,12 @@ export async function createReservation(
 }
 export async function fetchUserReservations(
   userId: string,
+  token: string,
 ): Promise<Reservation[]> {
   const data = await request(
     `/reservations/user/${encodeURIComponent(userId)}`,
+    undefined,
+    token,
   );
   if (!Array.isArray(data) || !data.every(isReservation))
     throw new Error('The service returned an invalid booking list.');
@@ -128,10 +154,12 @@ export async function fetchUserReservations(
 }
 export async function cancelReservation(
   reservationId: string,
+  token: string,
 ): Promise<Reservation> {
   const data = await request(
     `/reservations/${encodeURIComponent(reservationId)}/cancel`,
     { method: 'PATCH' },
+    token,
   );
   if (!isReservation(data))
     throw new Error(

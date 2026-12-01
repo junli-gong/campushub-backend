@@ -1,26 +1,46 @@
 import { useState, type FormEvent, type ReactElement } from 'react';
+import { errorMessage, getIdentity } from './api/campushubApi';
 import { Workspace } from './components/Workspace';
 import styles from './App.module.css';
+
+interface Identity {
+  userId: string;
+  token: string;
+}
+
 export function App(): ReactElement {
-  const [userId, setUserId] = useState('user-456');
-  const [draft, setDraft] = useState('user-456');
+  const [identity, setIdentity] = useState<Identity | null>(null);
+  const [draft, setDraft] = useState('');
   const [error, setError] = useState('');
+  const [verifying, setVerifying] = useState(false);
   const [busyCount, setBusyCount] = useState(0);
   function busy(value: boolean): void {
     setBusyCount((count: number): number =>
       Math.max(0, count + (value ? 1 : -1)),
     );
   }
-  function switchStudent(event: FormEvent<HTMLFormElement>): void {
+  async function signIn(event: FormEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault();
-    if (!/^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/.test(draft)) {
-      setError(
-        'Use 1–64 letters, digits, underscores or hyphens; start with a letter or digit.',
-      );
-      return;
-    }
+    if (verifying || busyCount > 0) return;
+    const token = draft.trim();
+    if (!token) return;
+    setVerifying(true);
     setError('');
-    setUserId(draft);
+    try {
+      const userId = await getIdentity(token);
+      setIdentity({ userId, token });
+      setDraft('');
+    } catch (failure: unknown) {
+      setError(errorMessage(failure));
+    } finally {
+      setVerifying(false);
+    }
+  }
+  function signOut(): void {
+    if (verifying || busyCount > 0) return;
+    setIdentity(null);
+    setDraft('');
+    setError('');
   }
   return (
     <div className={styles.shell}>
@@ -32,7 +52,10 @@ export function App(): ReactElement {
           CampusHub
           <span className={styles.brandSuffix}> / campus life, connected</span>
         </a>
-        <a className={styles.navLink} href="#my-bookings">
+        <a
+          className={styles.navLink}
+          href={identity ? '#my-bookings' : '#campus-pass'}
+        >
           My Bookings ↗
         </a>
       </header>
@@ -50,38 +73,68 @@ export function App(): ReactElement {
               collaboration. Your next great session starts here.
             </p>
           </div>
-          <aside className={styles.student}>
+          <aside id="campus-pass" className={styles.student}>
             <p className={styles.eyebrow}>YOUR CAMPUS PASS</p>
             <h2>Welcome, student.</h2>
-            <form onSubmit={switchStudent}>
-              <label htmlFor="student-id">Student ID</label>
-              <div className={styles.studentControls}>
-                <input
-                  id="student-id"
-                  required
-                  maxLength={64}
-                  value={draft}
-                  disabled={busyCount > 0}
-                  onChange={(event): void => setDraft(event.target.value)}
-                />
-                <button type="submit" disabled={busyCount > 0}>
-                  Apply
+            {identity ? (
+              <>
+                <p className={styles.note}>
+                  Current student: <strong>{identity.userId}</strong>
+                </p>
+                <button
+                  type="button"
+                  disabled={busyCount > 0 || verifying}
+                  onClick={signOut}
+                >
+                  Sign out
                 </button>
-              </div>
-            </form>
-            {error && (
-              <p role="alert" className={styles.error}>
-                {error}
-              </p>
+              </>
+            ) : (
+              <>
+                <form
+                  onSubmit={(event): void => {
+                    void signIn(event);
+                  }}
+                >
+                  <label htmlFor="access-token">Access token</label>
+                  <div className={styles.studentControls}>
+                    <input
+                      id="access-token"
+                      type="password"
+                      autoComplete="off"
+                      autoCapitalize="off"
+                      spellCheck={false}
+                      required
+                      value={draft}
+                      disabled={verifying}
+                      onChange={(event): void => setDraft(event.target.value)}
+                    />
+                    <button type="submit" disabled={verifying}>
+                      {verifying ? 'Checking…' : 'Sign in'}
+                    </button>
+                  </div>
+                </form>
+                {error && (
+                  <p role="alert" className={styles.error}>
+                    {error}
+                  </p>
+                )}
+                <p className={styles.note}>
+                  Enter your issued access token to manage reservations. Sign in
+                  again after reloading the page.
+                </p>
+              </>
             )}
-            <p className={styles.note}>
-              Demo session · No sign-in required.
-              <br />
-              Current student: <strong>{userId}</strong>
-            </p>
           </aside>
         </section>
-        <Workspace key={userId} userId={userId} onBusyChange={busy} />
+        {identity && (
+          <Workspace
+            key={identity.token}
+            userId={identity.userId}
+            token={identity.token}
+            onBusyChange={busy}
+          />
+        )}
       </main>
       <footer className={styles.footer}>
         <span>CampusHub</span>

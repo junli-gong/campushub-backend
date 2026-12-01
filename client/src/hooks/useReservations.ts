@@ -10,6 +10,7 @@ import { useAsyncList } from './useAsyncList';
 import { useReservationMutation } from './useReservationMutation';
 interface ReservationsOptions {
   userId: string;
+  token: string;
   revision: number;
   onBusyChange: (busy: boolean) => void;
 }
@@ -26,13 +27,14 @@ interface ReservationsState {
 }
 export function useReservations({
   userId,
+  token,
   revision,
   onBusyChange,
 }: ReservationsOptions): ReservationsState {
   const [refreshCount, setRefreshCount] = useState(0);
   const load = useCallback(
-    (): Promise<Reservation[]> => fetchUserReservations(userId),
-    [userId],
+    (): Promise<Reservation[]> => fetchUserReservations(userId, token),
+    [userId, token],
   );
   const { data, isLoading, error } = useAsyncList(
     load,
@@ -51,7 +53,7 @@ export function useReservations({
     ]),
   );
   const mutation = useReservationMutation({
-    execute: cancelReservation,
+    execute: (id: string): Promise<Reservation> => cancelReservation(id, token),
     successMessage: 'Reservation cancelled. The time slot is available again.',
     onBusyChange,
   });

@@ -1,6 +1,6 @@
 # CampusHub
 
-CS 5500 Labs 1–9: context boundaries, an OpenAPI contract, a MongoDB-backed reservation API, a React client, auto-healing CI, and browser tests for reservation journeys.
+CS 5500 Labs 1–10: a MongoDB-backed reservation API, React client, browser tests, auto-healing CI, and a security audit with authenticated reservation access.
 
 ## Setup
 
@@ -12,6 +12,7 @@ npm --prefix client ci
 cp .env-example .env
 npm run db:up
 npm run seed
+# Set JWT_SECRET in .env to a random value from: openssl rand -hex 32
 npm run dev
 ```
 
@@ -19,22 +20,33 @@ If you already have `.env`, merge the settings from `.env-example` instead of ov
 
 The API requires a real replica set **and seeded resources**; the application has no in-memory fallback. The seed command inserts missing `res-101` through `res-104` without overwriting existing resources or deleting reservations. Restarting the API retains bookings. Startup connects and initializes model indexes before opening the HTTP port; a failed connection exits with an error.
 
-`PORT` defaults to 3000. `MONGODB_URI` is required. Tests start their own temporary replica sets and need no `.env`, Docker, or existing database (see [Testing](#testing)). Environment reads are centralized in `src/config/environment.ts`.
+`PORT` defaults to 3000. `MONGODB_URI` and a random `JWT_SECRET` of at least 32 bytes are required. Tests start their own temporary replica sets and need no `.env`, Docker, or existing database (see [Testing](#testing)). Environment reads are centralized in `src/config/environment.ts`.
+
+## Demo access tokens
+
+Reservation endpoints require a signed access token. Generate one for a demo student from a **trusted local terminal** after setting the same `JWT_SECRET` in `.env` that the API uses:
+
+```sh
+TOKEN=$(npm run -s auth:token -- user-456)
+```
+
+Send `Authorization: Bearer $TOKEN` on reservation requests, or paste the token into the client sign-in form. `GET /api/v1/auth/me` verifies a token and returns its `userId`. Tokens expire after two hours; create a new token when one expires. The browser keeps it only in memory, so a reload signs out. Do not commit or share `JWT_SECRET` or tokens. The CLI is a demo operator tool; a real deployment needs a university identity provider and HTTPS.
 
 ## Contract and API
 
-[docs/openapi.json](docs/openapi.json) is the authoritative contract (version 1.1.0).
+[docs/openapi.json](docs/openapi.json) is the authoritative contract (version 1.2.0).
 
 | Method | Endpoint                             | Behavior                                                       |
 | ------ | ------------------------------------ | -------------------------------------------------------------- |
 | GET    | `/api/v1/health`                     | Process liveness, 200                                          |
+| GET    | `/api/v1/auth/me`                    | Verified token identity, 200                                   |
 | GET    | `/api/v1/resources`                  | Resource array; optional `type` and `isAvailable` filters      |
 | POST   | `/api/v1/reservations`               | 201 created; 400 invalid input; 409 overlapping active booking |
 | GET    | `/api/v1/reservations/user/{userId}` | All user bookings, including CANCELLED, 200                    |
 | PATCH  | `/api/v1/reservations/{id}/confirm`  | 200 CONFIRMED; 404 unknown ID; 409 if already CANCELLED        |
 | PATCH  | `/api/v1/reservations/{id}/cancel`   | 200 CANCELLED; 404 unknown ID                                  |
 
-Errors use `{ "code": "VALIDATION_ERROR", "message": "..." }`, with `DOUBLE_BOOKING`, `INVALID_TRANSITION`, `NOT_FOUND`, or `INTERNAL_ERROR` as appropriate. Unknown routes and reservation IDs return JSON 404, and unexpected errors return a sanitized JSON 500.
+Errors use `{ "code": "VALIDATION_ERROR", "message": "..." }`, with `UNAUTHENTICATED`, `FORBIDDEN`, `DOUBLE_BOOKING`, `INVALID_TRANSITION`, `NOT_FOUND`, or `INTERNAL_ERROR` as appropriate. Reservation routes require a bearer token; create/list requests must use its student ID, and updates are scoped to its owner. Unknown routes and reservation IDs return JSON 404, and unexpected errors return a sanitized JSON 500.
 
 ### Run the Lab 2 regression examples
 
@@ -46,9 +58,10 @@ curl -i 'http://localhost:3000/api/v1/resources?type='
 
 curl -i -X POST http://localhost:3000/api/v1/reservations \
   -H 'Content-Type: application/json' \
-  -d '{"resourceId":"res-101","userId":"user-456","startTime":"2026-10-01T10:00:00Z","endTime":"2026-10-01T11:00:00Z"}'
+  -H "Authorization: Bearer $TOKEN" \
+  -d '{"resourceId":"res-101","userId":"user-456","startTime":"2027-01-01T10:00:00Z","endTime":"2027-01-01T11:00:00Z"}'
 
-curl -i http://localhost:3000/api/v1/reservations/user/user-456
+curl -i -H "Authorization: Bearer $TOKEN" http://localhost:3000/api/v1/reservations/user/user-456
 ```
 
 With fresh data, the POST returns 201, a generated id, and PENDING status. Repeating it returns 409, including after restarting the API. If that example has already been booked, use an unused time interval to test another successful creation. The automated test suite uses its own isolated database and remains repeatable.
@@ -59,9 +72,9 @@ With fresh data, the POST returns 201, a generated id, and PENDING status. Repea
 curl -i 'http://localhost:3000/api/v1/resources?type=ROOM&isAvailable=true'
 
 # Replace BOOKING_ID with the id returned by POST.
-curl -i -X PATCH http://localhost:3000/api/v1/reservations/BOOKING_ID/confirm
-curl -i -X PATCH http://localhost:3000/api/v1/reservations/BOOKING_ID/cancel
-curl -i http://localhost:3000/api/v1/reservations/user/user-456
+curl -i -X PATCH -H "Authorization: Bearer $TOKEN" http://localhost:3000/api/v1/reservations/BOOKING_ID/confirm
+curl -i -X PATCH -H "Authorization: Bearer $TOKEN" http://localhost:3000/api/v1/reservations/BOOKING_ID/cancel
+curl -i -H "Authorization: Bearer $TOKEN" http://localhost:3000/api/v1/reservations/user/user-456
 ```
 
 Both PATCH routes take no body and return the full reservation with 200. Repeating the current state is idempotent, and confirming a cancelled reservation returns 409 `INVALID_TRANSITION`. After cancellation, POST can book the same slot again with a new ID.
@@ -78,11 +91,11 @@ Both PATCH routes take no body and return the full reservation with 200. Repeati
 - The user endpoint returns all bookings, including CANCELLED history: Lab 4 asks for all of a student's bookings, whereas Lab 2 listed only active ones. `/confirm` exists because Lab 4 requires updates to both CONFIRMED and CANCELLED; `/cancel` is the route the lab names.
 - A transaction first increments the resource's internal bookingVersion, then checks for an overlap and inserts the reservation. Concurrent transactions for the same resource conflict and retry, preventing the race in a bare find-then-create. MongoDB must support transactions: use the supplied replica set or an existing replica set/Atlas deployment, not a standalone mongod. Startup and `npm run seed` exit with an error when connected to a standalone server.
 - Creating a reservation for an unknown or unavailable resource returns 400. Seeded `res-104` is unavailable.
-- No authentication or user-management API is introduced. userId is still supplied by the caller. All booking writes must use the service to preserve conflict guarantees; no production tenant isolation is claimed.
+- Reservation routes require a server-signed JWT. The caller still supplies `userId` in create/list requests, but it must match the verified token subject. Status changes look up both the booking ID and owner. All booking writes use the service to preserve conflict guarantees. Demo token issuance is local only; no production tenant isolation or SSO is claimed.
 
 ## Frontend
 
-The client in [`client/`](client/) uses React, TypeScript, Vite, native fetch, and CSS Modules, and calls the API above without changing it. With the API running (see Setup), open a **second terminal** at the repository root:
+The client in [`client/`](client/) uses React, TypeScript, Vite, native fetch, and CSS Modules, and calls the authenticated API above. With the API running (see Setup), open a **second terminal** at the repository root:
 
 ```sh
 npm --prefix client run dev
@@ -93,8 +106,8 @@ Open **http://127.0.0.1:5173**. Vite proxies `/api` to the backend on **127.0.0.
 - Filter available resources by Study rooms, Equipment, or Labs; choose **Reserve resource**.
 - Select local start and end times, then **Create reservation**. An overlapping booking displays a specific conflict alert and keeps the form usable.
 - **My Bookings** shows PENDING and CONFIRMED bookings, labeled by resource name (a resource taken out of service shows its ID). Cancel a booking to free its slot. The API keeps CANCELLED history; the client filters it out of this active-only view.
-- The default demo student is `user-456`. Enter a different valid student ID and select **Apply** to change the demo session. This is not login or authorization.
-- Loading, empty, validation, API, and network states are visible. Failed reads offer retry/refresh; failed mutations retain the form or booking and enable retry. In-flight mutations prevent duplicate clicks and student switching.
+- Paste an operator-issued access token into **Campus Pass** to sign in. The API verifies the token and supplies the student ID. Sign out to switch students; the token is never persisted in browser storage.
+- Loading, empty, validation, API, and network states are visible. Failed reads offer retry/refresh; failed mutations retain the form or booking and enable retry. In-flight mutations prevent duplicate clicks and sign-out during mutations.
 - API responses are validated before display. API types come from `shared/contracts.d.ts` through `import type`; backend runtime code is never bundled into the browser.
 
 ### Frontend checks and production build
@@ -141,7 +154,7 @@ The [Gherkin scenarios](e2e/scenarios/reservation.feature) and [Playwright specs
 
 ## Continuous integration
 
-`.github/workflows/ci.yml` runs lint, types, formatting, CI runner tests, build, application tests and coverage on pushes/PRs to main. Test failures upload `test-results.log` and preserve the failed CI status. A separate job runs both browser journeys in Chromium, Firefox, and WebKit and uploads traces on failure.
+`.github/workflows/ci.yml` runs high-severity dependency audits, lint, types, formatting, CI runner tests, build, application tests and coverage on pushes/PRs to main. Test failures upload `test-results.log` and preserve the failed CI status. A separate job runs both browser journeys in Chromium, Firefox, and WebKit and uploads traces on failure.
 
 For owner-authored, same-repository PRs changing only `reservation.service.ts`, the conditional auto-fix job runs a local Ollama `qwen2.5-coder:7b` model on the failure log, source and diff. No external model API key is needed. The runner loads from the trusted PR base, validates a bounded exact replacement, reruns the unchanged checks/tests/coverage, and only then pushes `fix/auto-heal-<run_id>` and creates a PR against the broken branch. An explicit workflow dispatch independently checks the repair branch because bot-created PRs do not trigger normal PR workflows.
 
@@ -153,6 +166,8 @@ The repository must enable GitHub's combined **Allow GitHub Actions to create an
 - `npm run db:down`: stop/remove this project's containers, keeping the data volume.
 - `npm run seed`: insert missing demo resources without resetting data.
 - `npm run dev`: run TypeScript, loading `.env` if present.
+- `npm run auth:token -- USER_ID`: issue a two-hour demo JWT from the configured secret on a trusted terminal.
+- `npm audit --audit-level=high`: fail on high or critical backend dependency findings; use `npm --prefix client audit --audit-level=high` for the client.
 - `npm run check`: strict type checking (including `shared/` declarations), architecture-aware ESLint, and Prettier.
 - `npm test`: Jest service and Supertest HTTP tests, then `npm run test:regression`.
 - `npm run test:coverage`: Jest coverage with >80% statement/branch gates for services and controllers.
@@ -185,7 +200,7 @@ client/src/hooks/            Reservation state and stale-response protection
 client/src/components/       UI only; Workspace wires selection and refresh
 ```
 
-ESLint rejects model/Mongoose/config imports from controllers and routes, HTTP-layer imports from services and models, and `process.env` access outside configuration. The backend runtime dependencies are Express and Mongoose. Models have no connections and controllers have no ORM queries or try/catch: Express 5 forwards rejected promises to `errorHandler.ts`.
+ESLint rejects model/Mongoose/config imports from controllers and routes, HTTP-layer imports from services and models, and `process.env` access outside configuration. The backend runtime dependencies are Express, Mongoose, and jose. Models have no connections and controllers have no ORM queries or try/catch: Express 5 forwards rejected promises to `errorHandler.ts`.
 
 API types are declared once in `shared/contracts.d.ts`. Because it is declaration-only, it adds nothing to `dist/` or the browser bundle, and `shared/tsconfig.json` type-checks it. In the client, `useBooking` and `useReservations` own reservation state and share the duplicate-submit guard, feedback, and busy cleanup in `useReservationMutation`; `useAsyncList` discards stale read responses.
 
@@ -204,3 +219,4 @@ API types are declared once in `shared/contracts.d.ts`. Because it is declaratio
 - [docs/lab7-verification.md](docs/lab7-verification.md) and [docs/lab7/coverage-summary.json](docs/lab7/coverage-summary.json): Lab 7 edge-case design, coverage report, and review.
 - [docs/lab8-verification.md](docs/lab8-verification.md) and [docs/lab8/rejected-attempts.json](docs/lab8/rejected-attempts.json): Lab 8 CI baseline, break-and-fix runs, rejected model output, and review.
 - [docs/lab9-verification.md](docs/lab9-verification.md): Lab 9 browser scenarios, cross-browser results, and review.
+- [docs/security-audit.md](docs/security-audit.md) and [docs/security-scan-results.md](docs/security-scan-results.md): Lab 10 threat model, fixes, and scan evidence.

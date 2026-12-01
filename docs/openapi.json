@@ -2,8 +2,8 @@
   "openapi": "3.0.3",
   "info": {
     "title": "CampusHub Reservation API",
-    "version": "1.1.0",
-    "description": "API specification for managing campus resources and time-slotted reservations. Active reservations are PENDING or CONFIRMED. Reservation intervals are half-open [startTime, endTime): an overlapping active reservation for the same resource is rejected with 409, and adjacent bookings are allowed. No authentication is applied."
+    "version": "1.2.0",
+    "description": "API specification for managing campus resources and time-slotted reservations. Active reservations are PENDING or CONFIRMED. Reservation intervals are half-open [startTime, endTime): an overlapping active reservation for the same resource is rejected with 409, and adjacent bookings are allowed. Reservation operations require a Bearer JWT. The token subject identifies the student who owns the reservation. Health and resources remain public."
   },
   "servers": [
     {
@@ -97,7 +97,7 @@
       "post": {
         "operationId": "createReservation",
         "summary": "Create a PENDING reservation",
-        "description": "The server generates the id and sets status to PENDING. userId is supplied by the caller and is not authenticated.",
+        "description": "The server generates the id and sets status to PENDING. The supplied userId must match the authenticated JWT subject.",
         "requestBody": {
           "required": true,
           "content": {
@@ -151,8 +151,19 @@
           },
           "500": {
             "$ref": "#/components/responses/InternalError"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
           }
-        }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
       }
     },
     "/reservations/user/{userId}": {
@@ -195,15 +206,27 @@
           },
           "500": {
             "$ref": "#/components/responses/InternalError"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
           }
-        }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "description": "The path userId must match the authenticated JWT subject. Returns all of that student’s reservations, including cancelled history."
       }
     },
     "/reservations/{id}/confirm": {
       "patch": {
         "operationId": "confirmReservation",
         "summary": "Confirm a reservation",
-        "description": "No body required. Moves a PENDING reservation to CONFIRMED; confirming again returns 200 with the same reservation. CANCELLED is terminal, so confirming a cancelled reservation returns 409 INVALID_TRANSITION.",
+        "description": "No body required. Moves a PENDING reservation to CONFIRMED; confirming again returns 200 with the same reservation. CANCELLED is terminal, so confirming a cancelled reservation returns 409 INVALID_TRANSITION. Only the student identified by the JWT subject may modify this reservation; unknown or foreign IDs return the same 404.",
         "parameters": [
           {
             "name": "id",
@@ -236,7 +259,7 @@
             }
           },
           "404": {
-            "description": "Reservation not found",
+            "description": "Reservation not found or belongs to another student.",
             "content": {
               "application/json": {
                 "schema": {
@@ -261,15 +284,23 @@
           },
           "500": {
             "$ref": "#/components/responses/InternalError"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
           }
-        }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
       }
     },
     "/reservations/{id}/cancel": {
       "patch": {
         "operationId": "cancelReservation",
         "summary": "Cancel a reservation",
-        "description": "No body required. Moves a PENDING or CONFIRMED reservation to CANCELLED, freeing its time slot while keeping it in user history. Cancelling again returns 200 with the same reservation; cancellation never returns 409.",
+        "description": "No body required. Moves a PENDING or CONFIRMED reservation to CANCELLED, freeing its time slot while keeping it in user history. Cancelling again returns 200 with the same reservation; cancellation never returns 409. Only the student identified by the JWT subject may modify this reservation; unknown or foreign IDs return the same 404.",
         "parameters": [
           {
             "name": "id",
@@ -302,7 +333,7 @@
             }
           },
           "404": {
-            "description": "Reservation not found",
+            "description": "Reservation not found or belongs to another student.",
             "content": {
               "application/json": {
                 "schema": {
@@ -310,6 +341,47 @@
                 }
               }
             }
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/auth/me": {
+      "get": {
+        "operationId": "getAuthenticatedUser",
+        "summary": "Get the authenticated student identity",
+        "description": "Returns the validated Bearer JWT subject. Tokens are issued by a trusted identity provider or preconfigured demo signer; this endpoint never issues tokens.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Authenticated student identity.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthenticatedUser"
+                },
+                "example": {
+                  "userId": "user-456"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
           },
           "500": {
             "$ref": "#/components/responses/InternalError"
@@ -387,7 +459,7 @@
         "type": "object",
         "additionalProperties": false,
         "required": ["resourceId", "userId", "startTime", "endTime"],
-        "description": "Client-writable reservation fields. endTime must be later than startTime.",
+        "description": "Client-writable reservation fields. userId must match the Bearer JWT subject; endTime must be later than startTime.",
         "properties": {
           "resourceId": {
             "$ref": "#/components/schemas/Identifier"
@@ -448,7 +520,9 @@
               "DOUBLE_BOOKING",
               "NOT_FOUND",
               "INTERNAL_ERROR",
-              "INVALID_TRANSITION"
+              "INVALID_TRANSITION",
+              "UNAUTHENTICATED",
+              "FORBIDDEN"
             ]
           },
           "message": {
@@ -470,6 +544,16 @@
             "enum": ["campushub-backend"]
           }
         }
+      },
+      "AuthenticatedUser": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["userId"],
+        "properties": {
+          "userId": {
+            "$ref": "#/components/schemas/Identifier"
+          }
+        }
       }
     },
     "responses": {
@@ -486,6 +570,42 @@
             }
           }
         }
+      },
+      "Unauthenticated": {
+        "description": "Bearer JWT is missing, invalid, or expired.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/ErrorResponse"
+            },
+            "example": {
+              "code": "UNAUTHENTICATED",
+              "message": "Authentication required."
+            }
+          }
+        }
+      },
+      "Forbidden": {
+        "description": "The authenticated student does not match the requested userId.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/ErrorResponse"
+            },
+            "example": {
+              "code": "FORBIDDEN",
+              "message": "This reservation belongs to another student."
+            }
+          }
+        }
+      }
+    },
+    "securitySchemes": {
+      "bearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT",
+        "description": "A signed, non-expired JWT whose subject (sub) is the student ID. Supplied by a trusted issuer or local test fixture; never derived from user input alone."
       }
     }
   },

@@ -5,12 +5,14 @@ import styles from '../App.module.css';
 interface BookingFormProps {
   resource: Resource | null;
   userId: string;
+  token: string;
   onCreated: () => void;
   onBusyChange: (busy: boolean) => void;
 }
 export function BookingForm({
   resource,
   userId,
+  token,
   onCreated,
   onBusyChange,
 }: BookingFormProps): ReactElement {
@@ -23,7 +25,7 @@ export function BookingForm({
     isLoading,
     error,
     success,
-  } = useBooking({ resource, userId, onCreated, onBusyChange });
+  } = useBooking({ resource, userId, token, onCreated, onBusyChange });
   return (
     <section className={styles.bookingPanel} aria-labelledby="booking-title">
       <p className={styles.eyebrow}>02 / MAKE IT YOURS</p>

@@ -8,6 +8,9 @@ import {
   type Response,
 } from '@playwright/test';
 import type { CreateReservationRequest } from '../shared/contracts';
+import { issueToken } from '../src/middleware/auth';
+
+const e2eSecret = 'campushub-lab10-e2e-secret-at-least-32-characters';
 
 type Slot = Pick<CreateReservationRequest, 'startTime' | 'endTime'>;
 interface Students {
@@ -43,7 +46,10 @@ async function history(
   request: APIRequestContext,
   student: string,
 ): Promise<(Slot & { id: string })[]> {
-  const response = await request.get(`/api/v1/reservations/user/${student}`);
+  const token = await issueToken(student, e2eSecret);
+  const response = await request.get(`/api/v1/reservations/user/${student}`, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
   await expect(response).toBeOK();
   const data: unknown = await response.json();
   if (!Array.isArray(data)) throw new Error('Expected a reservation list');
@@ -76,9 +82,12 @@ const test = base.extend<{ students: Students }>({
     await use(students);
     // Release this test's slots for repeats and interactive re-runs.
     for (const student of Object.values(students)) {
+      const token = await issueToken(student, e2eSecret);
       for (const booking of await history(request, student)) {
         await expect(
-          await request.patch(`/api/v1/reservations/${booking.id}/cancel`),
+          await request.patch(`/api/v1/reservations/${booking.id}/cancel`, {
+            headers: { Authorization: `Bearer ${token}` },
+          }),
         ).toBeOK();
       }
     }
@@ -89,9 +98,12 @@ function myBookings(page: Page): Locator {
   return page.getByRole('region', { name: /^My Bookings\b/ });
 }
 
-async function switchStudent(page: Page, id: string): Promise<void> {
-  await page.getByLabel('Student ID').fill(id);
-  await page.getByRole('button', { name: 'Apply', exact: true }).click();
+async function signIn(page: Page, id: string): Promise<void> {
+  const signOut = page.getByRole('button', { name: 'Sign out' });
+  if (await signOut.isVisible()) await signOut.click();
+  const token = await issueToken(id, e2eSecret);
+  await page.getByLabel('Access token').fill(token);
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
   await expect(myBookings(page).getByText(id, { exact: true })).toBeVisible();
 }
 
@@ -144,7 +156,7 @@ test('A student books an available study room', async ({
   const zone = browserZone(timezoneId);
   const slot = tomorrowSlot(10, info.parallelIndex);
   await page.goto('/');
-  await switchStudent(page, students.owner);
+  await signIn(page, students.owner);
   await expect(
     myBookings(page).getByText(/No active bookings yet/),
   ).toBeVisible();
@@ -161,7 +173,7 @@ test('A student books an available study room', async ({
     'Reservation created. You can find it in My Bookings.',
   );
   await page.reload();
-  await switchStudent(page, students.owner);
+  await signIn(page, students.owner);
   const row = myBookings(page).getByRole('article');
   await expect(row).toHaveCount(1);
   await expect(
@@ -195,9 +207,12 @@ test('A second student tries to book an occupied printer', async ({
   const zone = browserZone(timezoneId);
   const slot = tomorrowSlot(14, info.parallelIndex);
   await page.goto('/');
-  await switchStudent(page, students.owner);
+  await signIn(page, students.owner);
   await selectResource(page, 'Equipment', '3D Printer A');
   expect((await submitSlot(page, slot, zone)).status()).toBe(201);
+  await expect(bookingForm(page).getByRole('status')).toHaveText(
+    'Reservation created. You can find it in My Bookings.',
+  );
   const original = await history(request, students.owner);
   expect(original).toEqual([
     expect.objectContaining({
@@ -208,7 +223,7 @@ test('A second student tries to book an occupied printer', async ({
     }),
   ]);
 
-  await switchStudent(page, students.visitor);
+  await signIn(page, students.visitor);
   await selectResource(page, 'Equipment', '3D Printer A');
   const denied = await submitSlot(page, slot, zone);
   expect(denied.status()).toBe(409);

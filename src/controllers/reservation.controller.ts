@@ -1,3 +1,4 @@
+import { assertIdentity, authenticatedUserId } from '../middleware/auth';
 import type { Reservation } from '../../shared/contracts';
 import type { Request } from 'express';
 import type { Response } from 'express-serve-static-core';
@@ -20,6 +21,7 @@ export async function createReservationHandler(
   response: Response<Reservation, Record<string, never>, 201>,
 ): Promise<void> {
   const input = validateReservation(request.body);
+  assertIdentity(response, input.userId);
   response.status(201).json(await createReservation(input));
 }
 
@@ -28,6 +30,7 @@ export async function listUserReservationsHandler(
   response: Response<Reservation[], Record<string, never>, 200>,
 ): Promise<void> {
   const userId = validateIdentifier(request.params.userId, 'userId');
+  assertIdentity(response, userId);
   response.status(200).json(await listUserReservations(userId));
 }
 
@@ -36,7 +39,15 @@ export async function confirmReservationHandler(
   response: Response<Reservation, Record<string, never>, 200>,
 ): Promise<void> {
   const id = validateIdentifier(request.params.id, 'id');
-  response.status(200).json(await updateReservationStatus(id, 'CONFIRMED'));
+  response
+    .status(200)
+    .json(
+      await updateReservationStatus(
+        id,
+        'CONFIRMED',
+        authenticatedUserId(response),
+      ),
+    );
 }
 
 export async function cancelReservationHandler(
@@ -44,5 +55,13 @@ export async function cancelReservationHandler(
   response: Response<Reservation, Record<string, never>, 200>,
 ): Promise<void> {
   const id = validateIdentifier(request.params.id, 'id');
-  response.status(200).json(await updateReservationStatus(id, 'CANCELLED'));
+  response
+    .status(200)
+    .json(
+      await updateReservationStatus(
+        id,
+        'CANCELLED',
+        authenticatedUserId(response),
+      ),
+    );
 }

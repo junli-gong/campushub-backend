@@ -31,3 +31,10 @@ export function readTestDatabaseUri(): string {
   }
   return uri;
 }
+
+export function readJwtSecret(): string {
+  const secret = process.env['JWT_SECRET'];
+  if (!secret || new TextEncoder().encode(secret).length < 32)
+    throw new Error('JWT_SECRET must be a random secret of at least 32 bytes');
+  return secret;
+}

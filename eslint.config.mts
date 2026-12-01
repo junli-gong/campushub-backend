@@ -1,9 +1,11 @@
 import js from '@eslint/js';
+import security from 'eslint-plugin-security';
 import tseslint from 'typescript-eslint';
 
 export default tseslint.config(
   { ignores: ['dist/**', 'node_modules/**'] },
   js.configs.recommended,
+  security.configs.recommended,
   ...tseslint.configs.recommendedTypeChecked,
   {
     files: ['src/**/*.ts', 'e2e/**/*.ts'],

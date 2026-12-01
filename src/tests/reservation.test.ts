@@ -9,6 +9,8 @@ import { test, type TestContext } from 'node:test';
 import express, { type Request, type Response } from 'express';
 import { handleError } from '../middleware/errorHandler';
 import { app } from '../app';
+import { issueToken } from '../middleware/auth';
+import { readJwtSecret } from '../config/environment';
 import { ResourceModel } from '../models/Resource.model';
 import { ReservationModel } from '../models/Reservation.model';
 import { UserModel } from '../models/User.model';
@@ -58,27 +60,57 @@ void test('reservation API follows the contract over real HTTP and MongoDB', asy
   assert.ok(address && typeof address !== 'string');
   const base = `http://127.0.0.1:${address.port}/api/v1`;
 
+  const reservationOwners = new Map<string, string>();
   async function request(
     path: string,
     body?: unknown,
     raw?: string,
     method?: string,
+    asUser?: string,
   ): Promise<HttpResult> {
-    const response = await fetch(
-      base + path,
-      body === undefined && raw === undefined && method === undefined
+    const bodyUser =
+      typeof body === 'object' &&
+      body !== null &&
+      'userId' in body &&
+      typeof body.userId === 'string'
+        ? body.userId
+        : undefined;
+    const validBodyUser =
+      bodyUser && /^[A-Za-z0-9_-]{1,64}$/.test(bodyUser) ? bodyUser : undefined;
+    const listedUser = /^\/reservations\/user\/([A-Za-z0-9_-]+)/.exec(
+      path,
+    )?.[1];
+    const reservationId = /^\/reservations\/([^/]+)\/(confirm|cancel)/.exec(
+      path,
+    )?.[1];
+    const subject =
+      asUser ??
+      validBodyUser ??
+      listedUser ??
+      (reservationId ? reservationOwners.get(reservationId) : undefined) ??
+      'user-456';
+    const token = await issueToken(subject, readJwtSecret());
+    const response = await fetch(base + path, {
+      method:
+        method ?? (body === undefined && raw === undefined ? 'GET' : 'POST'),
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`,
+      },
+      ...(body === undefined && raw === undefined
         ? {}
-        : {
-            method: method ?? 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: raw ?? JSON.stringify(body),
-          },
-    );
+        : { body: raw ?? JSON.stringify(body) }),
+    });
     assert.match(
       response.headers.get('content-type') ?? '',
       /application\/json/,
     );
     const parsed: unknown = await response.json();
+    if (path === '/reservations' && response.status === 201) {
+      const created = object(parsed);
+      if (typeof created['id'] === 'string')
+        reservationOwners.set(created['id'], subject);
+    }
     return { status: response.status, body: parsed };
   }
 

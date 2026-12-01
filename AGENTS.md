@@ -5,7 +5,7 @@
 - CampusHub is a multi-tenant campus resource system. Express/Mongoose backend: `src/`; React/Vite client: `client/src/`; declaration-only API types: `shared/contracts.d.ts`.
 - `.cursorignore` filters Cursor; its `.ignore` symlink makes ripgrep-based search apply the same rules without flags. They hide dependencies, builds, lockfiles, logs, maps, and historical lab records. Read only relevant source, `docs/openapi.json` for API work, and excluded files only by explicit path when needed. These files are a search aid, not access control.
 - TypeScript application code only, named exports, explicit interfaces and function types; strict checking, no `any`, unsafe casts, ignored type errors, or unhandled promises. Use Prettier and the existing typed ESLint rules.
-- Keep dependencies within the existing manifests (Express/Mongoose backend; React/React DOM/Vite frontend; TypeScript/ESLint/Prettier tooling; Jest, ts-jest, Supertest, mongodb-memory-server, and their types for backend tests; Playwright Test for browser journeys). New packages need task authorization.
+- Keep dependencies within the existing manifests (Express/Mongoose/jose backend; React/React DOM/Vite frontend; TypeScript/ESLint/Prettier tooling; Jest, ts-jest, Supertest, mongodb-memory-server, and their types for backend tests; Playwright Test for browser journeys). New packages need task authorization.
 
 ## Boundaries
 
@@ -15,7 +15,7 @@
 - `app.ts` mounts routers under `/api/v1`, not-found middleware, then the terminal error handler. `server.ts` manages startup/shutdown. Connect and initialize indexes before listening. Health is liveness, not database readiness.
 - API DTOs are declared once in `shared/contracts.d.ts`, imported with `import type`. The app configs skip `.d.ts` files, so `shared/tsconfig.json` (run by `npm run typecheck`) checks them. Keep Express route params, domain error classes, and MongoDB document shapes in the backend. Do not import server runtime into the browser.
 - Frontend components render UI with explicit prop interfaces and CSS Modules. API I/O stays in `client/src/api/campushubApi.ts`; reservation state lives in `useBooking`, `useReservations`, and the shared `useReservationMutation` hook. Reuse `useAsyncList` for stale-response protection.
-- Preserve loading/error/retry states, the 15-second timeout, immediate duplicate-write guards, and student-switch locking during mutations. Demo student IDs are not authentication; convert local inputs to UTC and render times locally.
+- Preserve loading/error/retry states, the 15-second timeout, immediate duplicate-write guards, and sign-out locking during mutations. The client must verify operator-issued tokens with `/auth/me` and keep them only in memory; convert local inputs to UTC and render times locally.
 
 ## Contract and persistence invariants
 
@@ -24,9 +24,9 @@
 - Resource types: ROOM/EQUIPMENT/LAB. Nonempty unknown type filters return `[]`; empty/repeated values return 400. isAvailable accepts exactly `true`/`false` and combines with type using AND.
 - Half-open overlap: existing.start < new.end AND existing.end > new.start. Only PENDING/CONFIRMED block a slot; adjacent bookings are allowed. The API user list includes CANCELLED history; My Bookings displays active entries only.
 - Confirm/cancel return 200 Reservation and are idempotent. CANCELLED is terminal: confirming it returns 409 INVALID_TRANSITION; cancellation never returns 409. Missing IDs return 404 NOT_FOUND.
-- JSON errors use ErrorResponse: 400 VALIDATION_ERROR, 409 DOUBLE_BOOKING/INVALID_TRANSITION, 404 NOT_FOUND, sanitized 500 INTERNAL_ERROR. Never leak internal exceptions or MongoDB fields.
+- JSON errors use ErrorResponse: 400 VALIDATION_ERROR, 401 UNAUTHENTICATED, 403 FORBIDDEN, 409 DOUBLE_BOOKING/INVALID_TRANSITION, 404 NOT_FOUND, sanitized 500 INTERNAL_ERROR. Never leak internal exceptions or MongoDB fields.
 - Creation and status changes share the resource bookingVersion write inside a transaction. Never replace this with unprotected find-then-create. Requires a replica set; the application has no in-memory fallback (only tests use disposable mongodb-memory-server replica sets). Public IDs remain strings; stored references use ObjectId.
-- Tenant-owned data must carry a tenant ID; scope every read/write to the authenticated tenant, never a request-body tenant ID alone. Do not add authentication or tenancy beyond the task.
+- Reservation routes require a valid JWT. Scope creation and history to the token subject, and status changes to both reservation ID and token subject. Do not trust request-body user IDs alone. The local token CLI is for the lab; do not expose it as an unauthenticated API endpoint. Never commit JWT secrets or tokens.
 - Seed explicitly/idempotently without overwriting data. Tests may query models but only drop their unique `campushub_test_*` database. Preserve `.env`, production data, and user edits; never commit secrets/builds/dependencies.
 
 ## Verification and delivery
@@ -35,7 +35,7 @@
 - Jest fixtures live in `src/test/`; suites in service/route `__tests__` directories may access models for isolated setup. Assert the specific error type or code, not just that something threw. Only the regression launcher may forward process.env to a child process with a generated TEST_MONGODB_URI. Do not loosen production layer rules or mock away transaction semantics.
 - Frontend: `npm --prefix client run check`, `npm --prefix client test`, `npm --prefix client run build`; browser-check affected reservation workflows. Declare client tools in its own manifest and preserve its Prettier config.
 - Browser journeys are specified in `e2e/scenarios/reservation.feature` and exercised in `e2e/reservation.spec.ts`. From the repository root, `npx playwright test` runs the seeded Express API and React client against a fresh replica set.
-- Keep architecture probes in sync with ESLint boundaries. Record actual checks and limitations, never fabricate student review or token measurements. Keep commits focused (`type: description`); submit/push as authorized, preserving instructor access.
+- Keep architecture probes in sync with ESLint boundaries. Run root and client npm audits at high severity, and record actual checks and limitations; never fabricate student review or token measurements. Keep commits focused (`type: description`); submit/push as authorized, preserving instructor access.
 
 ## CI auto-healing
 

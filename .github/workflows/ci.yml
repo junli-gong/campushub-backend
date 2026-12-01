@@ -28,6 +28,8 @@ jobs:
           node-version: '26'
           cache: npm
       - run: npm ci
+      - name: Check backend dependencies for high-severity advisories
+        run: npm audit --audit-level=high
       - run: npm run lint
       - run: npm run typecheck
       - run: npm run format:check
@@ -159,6 +161,8 @@ jobs:
             client/package-lock.json
       - run: npm ci
       - run: npm --prefix client ci
+      - name: Check client dependencies for high-severity advisories
+        run: npm --prefix client audit --audit-level=high
       - run: npm run test:e2e
       - uses: actions/upload-artifact@v4
         if: failure()

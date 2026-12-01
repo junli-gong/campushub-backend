@@ -9,7 +9,7 @@ export function handleError(
   response: Response<
     ErrorResponse,
     Record<string, never>,
-    400 | 404 | 409 | 500
+    400 | 401 | 403 | 404 | 409 | 500
   >,
   next: NextFunction,
 ): void {
@@ -22,10 +22,14 @@ export function handleError(
       .status(
         error.code === 'NOT_FOUND'
           ? 404
-          : error.code === 'DOUBLE_BOOKING' ||
-              error.code === 'INVALID_TRANSITION'
-            ? 409
-            : 400,
+          : error.code === 'UNAUTHENTICATED'
+            ? 401
+            : error.code === 'FORBIDDEN'
+              ? 403
+              : error.code === 'DOUBLE_BOOKING' ||
+                  error.code === 'INVALID_TRANSITION'
+                ? 409
+                : 400,
       )
       .json({ code: error.code, message: error.message });
     return;

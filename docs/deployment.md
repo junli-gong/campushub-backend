@@ -23,6 +23,8 @@ The root `Dockerfile` compiles TypeScript in a build stage and copies only compi
 3. Open `http://localhost:3000` and `http://localhost:5000/api/v1/health` (or the chosen API port). Nginx forwards same-origin `/api/` calls to `backend:5000` on the Compose network.
 4. Run `npm run stack:down` when finished. This retains the `campushub-lab3` MongoDB volume and reservation data. Never use `down -v` for routine verification.
 
+For local browser booking verification, issue a short-lived token from a trusted terminal with `npm run auth:token -- USER_ID` after setting the local JWT secret. The public deployment uses a separate secret, which is never published.
+
 The database uses MongoDB 8 with a single-node replica set because reservations use transactions. The Compose project and existing volume name remain compatible with prior labs. `npm run db:up` still starts only MongoDB and its replica-set initializer for non-containerized development.
 
 ## Verification
@@ -30,7 +32,7 @@ The database uses MongoDB 8 with a single-node replica set because reservations 
 - Both production Docker images built locally; `docker compose config --quiet` passed.
 - The three local containers reached ready state. Through `http://localhost:3000`, the frontend loaded, health and resource requests succeeded, and an authenticated reservation was created (`201`), listed (`200`), and cancelled (`200`). A permitted CORS preflight returned `204`.
 - `npm run check`, `npm test` (100 Jest tests and 24 Node regression tests), client lint/types/tests/build, and six Playwright browser scenarios passed.
-- The Render Blueprint configuration passed `render blueprints validate`.
+- The Render Blueprint configuration passed `render blueprints validate`; [GitHub CI for the public booking evidence commit](https://github.com/junli-gong/campushub-backend/actions/runs/47999793170) passed both backend and cross-browser jobs.
 - Render API deployment `dep-dcbpslom7kps73d2jor0` reached `live` after the Atlas network ranges were allowlisted. The public frontend and API health endpoints both returned `200`; the resource endpoint returned four seeded resources, and a browser-origin CORS preflight returned `204`.
 - On December 7, 2026 (Pacific Time), a Chromium session opened the **public Render site**, signed in with a temporary demo token, selected Study Room 302, and created a reservation for December 9, 2026, 12:00–13:00 UTC. The API returned `201`, the page showed the success message, and My Bookings showed the reservation as `PENDING`. The same browser then cancelled it (`200`) and showed no active bookings; a public API history query confirmed the stored status was `CANCELLED`. The demo token and JWT secret are not included in this document.
 

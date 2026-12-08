@@ -9,6 +9,8 @@ export type {
   ResourceType,
 } from '../../../shared/contracts';
 
+// import.meta.env exists only in Vite builds; tests/api.test.ts imports this
+// module under plain Node, where it is undefined.
 const buildEnvironment: unknown = import.meta.env;
 const configuredApiOrigin =
   typeof buildEnvironment === 'object' &&

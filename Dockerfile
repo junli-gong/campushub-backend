@@ -5,7 +5,10 @@ RUN npm ci --no-audit --no-fund
 COPY tsconfig.json ./
 COPY shared ./shared
 COPY src ./src
-RUN npm run build && find dist -name '*.map' -delete
+# Ship only runtime code: drop compiled test suites, test helpers, and source maps.
+RUN npm run build \
+  && rm -rf dist/test dist/tests \
+  && find dist \( -name '__tests__' -o -name '*.map' \) -prune -exec rm -rf {} +
 
 FROM node:26-alpine AS runtime
 ENV NODE_ENV=production PORT=5000

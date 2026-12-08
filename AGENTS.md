@@ -46,7 +46,7 @@
 
 ## Deployment
 
-- The root and client Dockerfiles build with Node 26; the backend runtime installs production dependencies only and runs as a non-root user. The client runtime is Nginx.
+- The root and client Dockerfiles build with Node 26; the backend runtime installs production dependencies only, excludes compiled tests, listens on port 5000 by default, and runs as a non-root user. The client runtime is Nginx. The Dockerfile `CMD` is the single start command.
 - `docker-compose.yml` retains the `campushub-lab3` project name and MongoDB volume. `npm run db:up` starts only the database; `npm run stack:up` starts the full stack. Do not run `docker compose down -v` or otherwise delete the persistent volume as part of routine verification.
 - `render.yaml` defines the free Render Docker API and static frontend. Cloud secrets must be provided as environment variables, never committed; `.env.production.local` is ignored. Keep `CLIENT_ORIGIN` exact and HTTPS in production, and build the static client with the matching `VITE_API_ORIGIN`.
-- Atlas uses a separate CampusHub project and an M0 replica set. Do not modify the unrelated arcade project. Verify public health and a browser booking before recording live URLs in `docs/deployment.md`.
+- Production data lives in a dedicated MongoDB Atlas project (M0 replica set). Change only that project, never other projects in the account, and limit its network access list to the hosting provider's outbound ranges, never `0.0.0.0/0`. Keep the live URLs in `docs/deployment.md` current.

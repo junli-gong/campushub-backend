@@ -1,5 +1,6 @@
 import express, { type Express } from 'express';
-import { readJwtSecret } from './config/environment';
+import { readClientOrigin, readJwtSecret } from './config/environment';
+import { allowClientOrigin } from './middleware/cors.middleware';
 import { sanitize } from './middleware/sanitize';
 import { authRouter } from './routes/auth.routes';
 import { connectDatabase } from './config/database';
@@ -13,6 +14,7 @@ import { initializeModels } from './services/persistence.service';
 
 export const app: Express = express();
 app.disable('x-powered-by');
+app.use(allowClientOrigin);
 app.use(express.json({ limit: '100kb' }));
 app.use(sanitize);
 app.use('/api/v1', healthRouter);
@@ -26,6 +28,7 @@ export async function initializeApplication(
   config: Environment,
 ): Promise<void> {
   readJwtSecret();
+  readClientOrigin();
   await connectDatabase(config.mongodbUri, config.databaseTimeoutMs);
   await initializeModels();
 }

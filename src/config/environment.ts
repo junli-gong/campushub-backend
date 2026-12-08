@@ -38,3 +38,21 @@ export function readJwtSecret(): string {
     throw new Error('JWT_SECRET must be a random secret of at least 32 bytes');
   return secret;
 }
+
+export function readClientOrigin(): string | undefined {
+  const origin = process.env['CLIENT_ORIGIN'];
+  if (origin === undefined || origin === '') return undefined;
+  try {
+    const url = new URL(origin);
+    const localHttp =
+      url.protocol === 'http:' &&
+      (url.hostname === 'localhost' || url.hostname === '127.0.0.1');
+    if (url.origin !== origin || (url.protocol !== 'https:' && !localHttp))
+      throw new Error('Invalid origin');
+    return origin;
+  } catch {
+    throw new Error(
+      'CLIENT_ORIGIN must be a single HTTPS origin or local HTTP origin',
+    );
+  }
+}

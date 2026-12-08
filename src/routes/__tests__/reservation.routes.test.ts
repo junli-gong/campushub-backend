@@ -11,6 +11,7 @@ import request from 'supertest';
 import { app } from '../../app';
 import { issueToken } from '../../services/token.service';
 import { readJwtSecret } from '../../config/environment';
+import * as environment from '../../config/environment';
 import { startTestDatabase, type TestDatabase } from '../../test/setup';
 import { reservationInput as input } from '../../test/fixtures';
 import * as resourceService from '../../services/resource.service';
@@ -295,4 +296,34 @@ test('sanitization rejects MongoDB operators and dotted or prototype keys', asyn
     .get('/api/v1/resources?type%5B%24ne%5D=ROOM')
     .expect(400);
   expect(object(query.body)['code']).toBe('VALIDATION_ERROR');
+});
+
+test('CORS preflight allows only the configured frontend origin', async (): Promise<void> => {
+  jest
+    .spyOn(environment, 'readClientOrigin')
+    .mockReturnValue('https://campushub.example');
+  const allowed = await request(app)
+    .options('/api/v1/reservations')
+    .set('Origin', 'https://campushub.example')
+    .set('Access-Control-Request-Method', 'POST')
+    .set('Access-Control-Request-Headers', 'authorization,content-type')
+    .expect(204);
+  expect(allowed.headers['access-control-allow-origin']).toBe(
+    'https://campushub.example',
+  );
+  expect(allowed.headers['access-control-allow-headers']).toBe(
+    'Authorization, Content-Type',
+  );
+  const rejected = await request(app)
+    .get('/api/v1/health')
+    .set('Origin', 'https://other.example')
+    .expect(200);
+  expect(rejected.headers['access-control-allow-origin']).toBeUndefined();
+  const simple = await request(app)
+    .get('/api/v1/health')
+    .set('Origin', 'https://campushub.example')
+    .expect(200);
+  expect(simple.headers['access-control-allow-origin']).toBe(
+    'https://campushub.example',
+  );
 });

@@ -9,6 +9,18 @@ export type {
   ResourceType,
 } from '../../../shared/contracts';
 
+const buildEnvironment: unknown = import.meta.env;
+const configuredApiOrigin =
+  typeof buildEnvironment === 'object' &&
+  buildEnvironment !== null &&
+  'VITE_API_ORIGIN' in buildEnvironment &&
+  typeof buildEnvironment.VITE_API_ORIGIN === 'string'
+    ? buildEnvironment.VITE_API_ORIGIN
+    : '';
+const apiOrigin = configuredApiOrigin.endsWith('/')
+  ? configuredApiOrigin.slice(0, -1)
+  : configuredApiOrigin;
+
 export class ApiError extends Error {
   readonly status: number;
   readonly code: string;
@@ -53,7 +65,7 @@ async function request(
   try {
     const headers = new Headers(options?.headers);
     if (token !== undefined) headers.set('Authorization', `Bearer ${token}`);
-    response = await fetch(`/api/v1${path}`, {
+    response = await fetch(`${apiOrigin}/api/v1${path}`, {
       ...options,
       headers,
       signal: AbortSignal.timeout(15_000),

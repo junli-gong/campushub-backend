@@ -69,5 +69,5 @@ These checks were rerun during review. Local container checks used a separate Co
 
 ## Student review
 
-- [ ] Reviewed the container, Compose, and Render configuration and the live deployment against the Lab 11 requirements and confirmed the review findings.
+- [x] Reviewed the container, Compose, and Render configuration and the live deployment against the Lab 11 requirements and confirmed the review findings.
 - [ ] Submitted the repository URL to the Lab 11 Canvas assignment.

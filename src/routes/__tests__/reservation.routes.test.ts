@@ -314,11 +314,13 @@ test('CORS preflight allows only the configured frontend origin', async (): Prom
   expect(allowed.headers['access-control-allow-headers']).toBe(
     'Authorization, Content-Type',
   );
+  expect(allowed.headers['vary']).toContain('Origin');
   const rejected = await request(app)
     .get('/api/v1/health')
     .set('Origin', 'https://other.example')
     .expect(200);
   expect(rejected.headers['access-control-allow-origin']).toBeUndefined();
+  expect(rejected.headers['vary']).toContain('Origin');
   const simple = await request(app)
     .get('/api/v1/health')
     .set('Origin', 'https://campushub.example')

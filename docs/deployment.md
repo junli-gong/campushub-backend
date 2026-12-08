@@ -12,11 +12,11 @@ The repository is public by the student's choice so the instructor can open it d
 
 The React application is built into a Render static site. Its `VITE_API_ORIGIN` points to the Render Docker API. The API allows browser requests from the exact static-site origin using `CLIENT_ORIGIN`. It connects over TLS to a dedicated MongoDB Atlas M0 cluster (`campushub`) in the **CampusHub Lab 11** project. The Atlas user has `readWrite` access only to the `campushub` database. Four demonstration resources are inserted idempotently at API startup. No database URI, password, or JWT secret is stored in this repository.
 
-`render.yaml` declares both Render services and their environment-variable names for reproducible deployments. The live services track `main` and deploy new commits automatically. Set `MONGODB_URI` and `JWT_SECRET` as secret environment variables on the API service before first deployment; `CLIENT_ORIGIN` must match the live site URL. The static-site build embeds `VITE_API_ORIGIN`, so changes to the API URL require a new frontend build. Render reports shared Oregon outbound ranges `74.220.48.0/24` and `74.220.56.0/24` for this API service. Both are allowlisted in the dedicated Atlas project; `0.0.0.0/0` is not used. The local machine's IP is separately allowlisted only for database initialization and maintenance.
+`render.yaml` declares both Render services and their environment-variable names for reproducible deployments. The live services track `main` and deploy new commits automatically. Set `MONGODB_URI` and `JWT_SECRET` as secret environment variables on the API service before first deployment; `CLIENT_ORIGIN` must match the live site URL. The static-site build embeds `VITE_API_ORIGIN`, so changes to the API URL require a new frontend build. The client has no client-side routes, so the static site needs no rewrite rule. Render reports shared Oregon outbound ranges `74.220.48.0/24` and `74.220.56.0/24` for this API service. Both are allowlisted in the dedicated Atlas project; `0.0.0.0/0` is not used. The local machine's IP is separately allowlisted only for database initialization and maintenance.
 
 ## Local containers
 
-The root `Dockerfile` compiles TypeScript in a build stage and copies only compiled output plus production dependencies into a Node 26 Alpine runtime, running as the `node` user. `client/Dockerfile` builds Vite and serves static assets with Nginx. Node 26 satisfies this project's `>=24.21` requirement; the handout's Node 20 example would not.
+The root `Dockerfile` compiles TypeScript in a build stage and copies only compiled output plus production dependencies into a Node 26 Alpine runtime, running as the `node` user. `client/Dockerfile` builds Vite and serves static assets with Nginx. Node 26 satisfies this project's `>=24.21` requirement; the handout's Node 20 example would not. The runtime stage uses `npm ci --omit=dev`, npm's current form of the handout's `--only=production`. The backend image listens on port 5000 by default, and its `CMD` inserts missing demo resources and then starts the API; Compose and Render use that command unchanged. Compose pins `mongo:8.0` instead of the handout's `mongo:latest`, so a new MongoDB major version cannot change replica-set or transaction behavior unannounced.
 
 1. Put a random `JWT_SECRET` of at least 32 bytes in ignored `.env`. The optional `CAMPUSHUB_API_HOST_PORT` selects the host API port; it defaults to 5000.
 2. Run `npm run stack:up` (equivalent to `docker compose up --build -d`).
@@ -40,3 +40,34 @@ The database uses MongoDB 8 with a single-node replica set because reservations 
 ![Public CampusHub site showing the created Lab 11 reservation in My Bookings](lab11/live-reservation.png)
 
 Render's free API service can sleep after inactivity, so its first health check may take longer to respond. Atlas M0 and Render free-tier limits apply to this demonstration deployment.
+
+## Review checks
+
+These checks were rerun during review. Local container checks used a separate Compose project name and ports, so the student's running stack and `campushub-lab3` volume were not touched.
+
+| Check                                    | Result                                                                                                                                                                                                                                                                                          |
+| ---------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Images from a clean export of the commit | Backend and Nginx frontend images built. The backend runtime held production dependencies only (no ts-node, Jest, or ESLint), ran as `node`, and had no source maps. It also shipped compiled tests until review removed them.                                                                  |
+| `docker-compose up --build`              | All three services became healthy. Through Nginx: 4 resources, 401 without a token, create 201, list 200, another student's cancel 404, owner's cancel 200, SPA index 200, and `X-Content-Type-Options: nosniff`.                                                                               |
+| Browser booking through the container UI | Chromium (Playwright) signed in with a local demo token and reserved Study Room 302 (201). My Bookings showed `PENDING`, and every API call stayed same-origin.                                                                                                                                 |
+| Plain `docker run` of the backend image  | Before review, the server listened on 3000 while the image exposed 5000. After review it answers on 5000 without a `PORT` override.                                                                                                                                                             |
+| Live frontend and API                    | Health 200, frontend 200, 4 resources, and 401 without a token or with a forged token. A preflight from the live site returned 204 with the expected origin, methods, and headers; another origin received no CORS headers. The frontend bundle targets the live API.                           |
+| Render (read-only CLI)                   | Both services track `main` and deploy on commit. Both were live on `f8fd22e` through `new_commit` deploys. `render.yaml` validates.                                                                                                                                                             |
+| Atlas (read-only CLI)                    | Dedicated project with an M0 replica set (MongoDB 8.0, AWS us-west-2). The access list holds the two Render ranges and one maintenance IP, not `0.0.0.0/0`. The only database user has `readWrite` on `campushub`.                                                                              |
+| Secrets                                  | No connection strings, passwords, or tokens in the Lab 11 commits. The screenshot shows no token. `.env*` is ignored by Git and excluded from Docker build contexts.                                                                                                                            |
+| CORS mutations                           | Before review, 3 of 7 were caught: the only CORS test mocked the origin parser, so HTTP for public hosts, paths or trailing slashes, a skipped startup check, and a missing `Vary: Origin` all survived. After review, 7 of 7 were caught.                                                      |
+| Final run                                | `npm run check` (0 errors, 1 existing warning), `npm run build`, `npm test` (111 Jest + 24 regression), coverage 100% for services and controllers, `npm run ci:check` (3), client check, 8 client tests, client build, high-severity audits (0 root, 0 client), and Playwright 6/6 all passed. |
+
+## Follow-ups applied during review
+
+- The backend image sets `PORT=5000` and no longer ships compiled tests.
+- Compose and `render.yaml` use the Dockerfile `CMD` instead of repeating it. `render.yaml` drops the static-site rewrite, which was never applied live and is not needed without client-side routes.
+- `src/config/__tests__/environment.test.ts` tests the real `CLIENT_ORIGIN` parser (accepted and rejected values) and the startup rejection. The CORS route test also asserts `Vary: Origin`.
+- A comment explains why the client reads `VITE_API_ORIGIN` defensively: client tests import that module under plain Node, where `import.meta.env` is undefined.
+- AGENTS.md keeps only durable deployment rules.
+- The handout deviations (`--omit=dev`, `mongo:8.0`, and the default port) are recorded above.
+
+## Student review
+
+- [ ] Reviewed the container, Compose, and Render configuration and the live deployment against the Lab 11 requirements and confirmed the review findings.
+- [ ] Submitted the repository URL to the Lab 11 Canvas assignment.

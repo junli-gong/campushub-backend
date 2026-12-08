@@ -8,7 +8,6 @@ services:
     autoDeployTrigger: commit
     dockerfilePath: ./Dockerfile
     dockerContext: .
-    dockerCommand: sh -c 'node dist/scripts/seed.js && exec node dist/server.js'
     healthCheckPath: /api/v1/health
     envVars:
       - key: NODE_ENV
@@ -33,7 +32,3 @@ services:
         value: '26'
       - key: VITE_API_ORIGIN
         value: https://junli-campushub-api.onrender.com
-    routes:
-      - type: rewrite
-        source: /*
-        destination: /index.html

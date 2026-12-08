@@ -1,6 +1,6 @@
 # CampusHub
 
-CS 5500 Labs 1–10: a MongoDB-backed reservation API, React client, browser tests, auto-healing CI, and a security audit with authenticated reservation access.
+CS 5500 Labs 1–11: a MongoDB-backed reservation API, React client, authenticated bookings, browser tests, security audit, and containerized cloud deployment.
 
 ## Setup
 
@@ -119,7 +119,7 @@ npm --prefix client run build
 npm --prefix client run preview
 ```
 
-`client/` declares its own tooling, so these also work after `cd client && npm ci`. Preview the production build at **http://127.0.0.1:4173**, with the API still running on port 3000. The preview proxy is for local verification. A deployed static client must have a same-origin `/api` reverse proxy pointing to the backend; no hosting deployment is included.
+`client/` declares its own tooling, so these also work after `cd client && npm ci`. Preview the production build at **http://127.0.0.1:4173**, with the API still running on port 3000. The preview proxy is for local verification. The Docker frontend proxies `/api` to the backend on the Compose network. The Render static site embeds `VITE_API_ORIGIN` at build time, and the API allows only its configured `CLIENT_ORIGIN`.
 
 ## Testing
 
@@ -152,6 +152,21 @@ Playwright starts the React dev server at `http://127.0.0.1:5179` and the Expres
 
 The [Gherkin scenarios](e2e/scenarios/reservation.feature) and [Playwright specs](e2e/reservation.spec.ts) cover a successful study-room booking and a second student's attempt to reserve an occupied printer. Use `npx playwright test --ui` to step through a journey.
 
+## Containers and cloud deployment
+
+`Dockerfile` and `client/Dockerfile` build production backend and Nginx frontend images. The full stack is defined in `docker-compose.yml`; it retains the existing `campushub-lab3` MongoDB volume and replica set. Put a random `JWT_SECRET` in the ignored `.env` before starting it:
+
+```sh
+npm run stack:up
+# Frontend: http://localhost:3000
+# API health: http://localhost:5000/api/v1/health
+npm run stack:down
+```
+
+The API container listens on port 5000. If host port 5000 is busy, set `CAMPUSHUB_API_HOST_PORT=5050` in `.env` and use that port for direct API checks; the frontend still proxies to the API container. `stack:down` retains the MongoDB data volume. `npm run db:up` starts only MongoDB and its replica-set initializer for the non-containerized development flow.
+
+The live Render frontend, Docker API, and dedicated free MongoDB Atlas cluster are described in [docs/deployment.md](docs/deployment.md). Cloud secrets are configured in Render and kept in an ignored local `.env.production.local`; `render.yaml` contains only variable names and public URLs. The repository stays public so the instructor can open it.
+
 ## Continuous integration
 
 `.github/workflows/ci.yml` runs high-severity dependency audits, lint, types, formatting, CI runner tests, build, application tests and coverage on pushes/PRs to main. Test failures upload `test-results.log` and preserve the failed CI status. A separate job runs both browser journeys in Chromium, Firefox, and WebKit and uploads traces on failure.
@@ -164,6 +179,8 @@ The repository must enable GitHub's combined **Allow GitHub Actions to create an
 
 - `npm run db:up`: start local MongoDB and initialize/wait for the replica set.
 - `npm run db:down`: stop/remove this project's containers, keeping the data volume.
+- `npm run stack:up`: build and start the local frontend, backend, and MongoDB containers.
+- `npm run stack:down`: stop the full stack while retaining MongoDB data.
 - `npm run seed`: insert missing demo resources without resetting data.
 - `npm run dev`: run TypeScript, loading `.env` if present.
 - `npm run auth:token -- USER_ID`: issue a two-hour demo JWT from the configured secret on a trusted terminal.
@@ -220,3 +237,4 @@ API types are declared once in `shared/contracts.d.ts`. Because it is declaratio
 - [docs/lab8-verification.md](docs/lab8-verification.md) and [docs/lab8/rejected-attempts.json](docs/lab8/rejected-attempts.json): Lab 8 CI baseline, break-and-fix runs, rejected model output, and review.
 - [docs/lab9-verification.md](docs/lab9-verification.md): Lab 9 browser scenarios, cross-browser results, and review.
 - [docs/security-audit.md](docs/security-audit.md) and [docs/security-scan-results.md](docs/security-scan-results.md): Lab 10 threat model, fixes, and scan evidence.
+- [docs/deployment.md](docs/deployment.md): Lab 11 local containers, cloud URLs, deployment configuration, and live verification.

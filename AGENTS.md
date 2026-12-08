@@ -43,3 +43,10 @@
 - `.github/workflows/ci.yml` tests pushes/PRs to main. Only actual test-step failure on an owner-authored same-repository PR can trigger the bounded repair runner.
 - The runner is loaded from the trusted base, accepts only small exact replacements in reservation.service.ts, preserves tests/configuration, reruns checks/build/tests/coverage, and opens one repair PR targeting the broken branch. Never auto-merge or fabricate human approval.
 - `.github/scripts/` is TypeScript CI orchestration, separate from application layers; environment reads there are for run metadata. Run `npm run ci:check` after modifying it. Keep credentials out of model context and test execution.
+
+## Deployment
+
+- The root and client Dockerfiles build with Node 26; the backend runtime installs production dependencies only and runs as a non-root user. The client runtime is Nginx.
+- `docker-compose.yml` retains the `campushub-lab3` project name and MongoDB volume. `npm run db:up` starts only the database; `npm run stack:up` starts the full stack. Do not run `docker compose down -v` or otherwise delete the persistent volume as part of routine verification.
+- `render.yaml` defines the free Render Docker API and static frontend. Cloud secrets must be provided as environment variables, never committed; `.env.production.local` is ignored. Keep `CLIENT_ORIGIN` exact and HTTPS in production, and build the static client with the matching `VITE_API_ORIGIN`.
+- Atlas uses a separate CampusHub project and an M0 replica set. Do not modify the unrelated arcade project. Verify public health and a browser booking before recording live URLs in `docs/deployment.md`.

@@ -5,6 +5,7 @@ services:
     plan: free
     region: oregon
     branch: main
+    autoDeployTrigger: commit
     dockerfilePath: ./Dockerfile
     dockerContext: .
     dockerCommand: sh -c 'node dist/scripts/seed.js && exec node dist/server.js'
@@ -24,6 +25,7 @@ services:
     name: junli-campushub
     runtime: static
     branch: main
+    autoDeployTrigger: commit
     buildCommand: npm --prefix client ci && npm --prefix client run build
     staticPublishPath: client/dist
     envVars:

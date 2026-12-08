@@ -12,7 +12,7 @@ The repository is public by the student's choice so the instructor can open it d
 
 The React application is built into a Render static site. Its `VITE_API_ORIGIN` points to the Render Docker API. The API allows browser requests from the exact static-site origin using `CLIENT_ORIGIN`. It connects over TLS to a dedicated MongoDB Atlas M0 cluster (`campushub`) in the **CampusHub Lab 11** project. The Atlas user has `readWrite` access only to the `campushub` database. Four demonstration resources are inserted idempotently at API startup. No database URI, password, or JWT secret is stored in this repository.
 
-`render.yaml` declares both Render services and their environment-variable names for reproducible deployments. The live services track `main` and deploy new commits automatically. Set `MONGODB_URI` and `JWT_SECRET` as secret environment variables on the API service before first deployment; `CLIENT_ORIGIN` must match the live site URL. The static-site build embeds `VITE_API_ORIGIN`, so changes to the API URL require a new frontend build. Render reports shared Oregon outbound ranges `74.220.48.0/24` and `74.220.56.0/24` for this API service. Add both to the dedicated Atlas project access list before deploying the API; do not add `0.0.0.0/0`. The local machine's IP is separately allowlisted only for database initialization and maintenance.
+`render.yaml` declares both Render services and their environment-variable names for reproducible deployments. The live services track `main` and deploy new commits automatically. Set `MONGODB_URI` and `JWT_SECRET` as secret environment variables on the API service before first deployment; `CLIENT_ORIGIN` must match the live site URL. The static-site build embeds `VITE_API_ORIGIN`, so changes to the API URL require a new frontend build. Render reports shared Oregon outbound ranges `74.220.48.0/24` and `74.220.56.0/24` for this API service. Both are allowlisted in the dedicated Atlas project; `0.0.0.0/0` is not used. The local machine's IP is separately allowlisted only for database initialization and maintenance.
 
 ## Local containers
 
@@ -31,6 +31,9 @@ The database uses MongoDB 8 with a single-node replica set because reservations 
 - The three local containers reached ready state. Through `http://localhost:3000`, the frontend loaded, health and resource requests succeeded, and an authenticated reservation was created (`201`), listed (`200`), and cancelled (`200`). A permitted CORS preflight returned `204`.
 - `npm run check`, `npm test` (100 Jest tests and 24 Node regression tests), client lint/types/tests/build, and six Playwright browser scenarios passed.
 - The Render Blueprint configuration passed `render blueprints validate`.
-- Live public-browser reservation confirmation: **pending API network allowlist and redeployment**.
+- Render API deployment `dep-dcbpslom7kps73d2jor0` reached `live` after the Atlas network ranges were allowlisted. The public frontend and API health endpoints both returned `200`; the resource endpoint returned four seeded resources, and a browser-origin CORS preflight returned `204`.
+- On December 7, 2026 (Pacific Time), a Chromium session opened the **public Render site**, signed in with a temporary demo token, selected Study Room 302, and created a reservation for December 9, 2026, 12:00–13:00 UTC. The API returned `201`, the page showed the success message, and My Bookings showed the reservation as `PENDING`. The same browser then cancelled it (`200`) and showed no active bookings; a public API history query confirmed the stored status was `CANCELLED`. The demo token and JWT secret are not included in this document.
+
+![Public CampusHub site showing the created Lab 11 reservation in My Bookings](lab11/live-reservation.png)
 
 Render's free API service can sleep after inactivity, so its first health check may take longer to respond. Atlas M0 and Render free-tier limits apply to this demonstration deployment.

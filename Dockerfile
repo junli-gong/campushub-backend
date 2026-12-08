@@ -8,7 +8,7 @@ COPY src ./src
 RUN npm run build && find dist -name '*.map' -delete
 
 FROM node:26-alpine AS runtime
-ENV NODE_ENV=production
+ENV NODE_ENV=production PORT=5000
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci --omit=dev --no-audit --no-fund && npm cache clean --force

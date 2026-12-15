@@ -176,7 +176,7 @@ npm --prefix client run preview
 npx playwright install chromium firefox webkit  # Once per machine; see Linux note below.
 npm test                # Backend Jest + regression, client unit, and Playwright E2E.
 npm run test:backend    # Coverage-gated Jest and Node regression suites only.
-npm run test:coverage   # Jest with service/controller coverage gates.
+npm run test:coverage   # Jest with whole-backend and critical-layer coverage gates.
 npm run test:regression # Node architecture, model, and HTTP suite only.
 ```
 
@@ -186,7 +186,7 @@ npm run test:regression # Node architecture, model, and HTTP suite only.
 - `src/services/__tests__/`: service and validation cases, including 32 deterministic millisecond interval cases and eight concurrent duplicate booking attempts against real transactions.
 - `src/routes/__tests__/`: Supertest HTTP cases.
 - `src/tests/`: the original Node suite, which `src/test/run-regression.ts` runs against its own temporary replica set.
-- Coverage includes every production file in `src/services/` and `src/controllers/`; each directory must reach 81% statements and branches. The latest audit measured 100% lines, statements, branches, and functions **within those configured directories**, not across the whole repository. `coverage/index.html` is generated and ignored by Git.
+- Coverage includes production `src/` code, excluding tests, fixtures, and CLI scripts. The gate requires **81%** overall lines, statements, branches, and functions, plus 81% statements/branches separately for services and controllers. The latest run measured **86.11% lines, 85.98% statements, 90.90% branches, and 82.45% functions** overall; services and controllers were 100% on all four metrics. `server.ts` is launched in a separate process by browser tests, so its startup/shutdown paths are not counted by Jest. `coverage/index.html` is generated and ignored by Git.
 
 ### Browser reservation journeys
 
@@ -230,7 +230,7 @@ The repository must enable GitHub's combined **Allow GitHub Actions to create an
 - `npm run check`: strict type checking (including `shared/` declarations), architecture-aware ESLint, and Prettier.
 - `npm test`: coverage-gated Jest, Node regression, client unit, and Playwright E2E suites.
 - `npm run test:backend`: coverage-gated Jest and Node regression suites only (used by the backend CI job).
-- `npm run test:coverage`: Jest coverage with >80% statement/branch gates for services and controllers.
+- `npm run test:coverage`: Jest coverage with >80% overall line/statement/branch/function gates and separate service/controller gates.
 - `npm run test:regression`: original Node HTTP/database/model/architecture tests on their own ephemeral replica set.
 - `npm run ci:check`: type-check and test the CI repair scripts in `.github/scripts/`.
 - `npm run contract:lint`: validate the OpenAPI contract with pinned Redocly CLI.

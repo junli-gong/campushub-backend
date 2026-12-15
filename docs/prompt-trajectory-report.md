@@ -1,6 +1,6 @@
 # CampusHub prompt trajectory and final system audit
 
-**Audit date:** 2026-12-14. **Repository:** [junli-gong/campushub-backend](https://github.com/junli-gong/campushub-backend). **Evidence:** Git history, the current source and configuration, earlier lab review records, local checks, Docker Compose, public endpoints, and [GitHub Actions workflow](https://github.com/junli-gong/campushub-backend/actions/workflows/ci.yml). The personal reflection below is a draft for the student to review in their own voice before submission. The [screencast demonstration](https://drive.google.com/file/d/1eEv274v_FHbDHgWNJQVIfLeVfv36y_fy/view) is public.
+**Audit date:** 2026-12-14. **Repository:** [junli-gong/campushub-backend](https://github.com/junli-gong/campushub-backend). **Evidence:** Git history, the current source and configuration, earlier lab review records, local checks, Docker Compose, public endpoints, and [GitHub Actions workflow](https://github.com/junli-gong/campushub-backend/actions/workflows/ci.yml). The [screencast demonstration](https://drive.google.com/file/d/1eEv274v_FHbDHgWNJQVIfLeVfv36y_fy/view) is public.
 
 ## 1. Full-SDLC audit
 
@@ -48,21 +48,21 @@ The final rules file grew after Lab 6 as authentication and deployment requireme
 
 **Steering without hand-writing implementation.** The agent changed the test brief to require a non-UTC browser zone (`Asia/Kolkata`), local wall-clock input, and assertions on both stored instants and rendered local time. The same six mutations were then caught 6/6; Chromium, Firefox, and WebKit passed the final suite. The review also extended typed ESLint to the E2E files so an unawaited assertion fails lint. [The Lab 9 verification record](lab9-verification.md) separates these checks from the student's later review. The lesson was to ask what a passing test _could fail to observe_, then design an environment that exposes that blind spot.
 
-## 4. Agentic SDLC reflection (first-person draft, approximately 300 words)
+## 4. Agentic SDLC reflection
 
-At the start of CampusHub, I thought the hardest part would be producing enough TypeScript to connect Express and MongoDB. The first lab gave the agent a layered architecture and strict typing rules, and it quickly created a working baseline. As the system grew, I learned that generating code was the easy part to delegate. My responsibility was deciding what the code must preserve and how I would know when an answer was wrong.
+When I started working on CampusHub, I assumed the biggest hurdle would be cranking out enough TypeScript to wire up Express and MongoDB. Once the first lab gave the agent a layered architecture and strict typing rules, though, it spun up a working baseline almost immediately. As the project grew, I realized that generating code was actually the easiest part to hand off. My real job was deciding what invariants the system had to protect—and figuring out how to tell when the agent got something wrong.
 
-The reservation work made that change concrete. A contract entry for cancellation looked reasonable because it resembled confirmation, but the service could never produce the copied 409 response. I had to compare the document with the actual transition logic, identify the false claim, and steer the agent back to the behavior we intended. When the user-history rule changed, a failing old test was useful evidence, not something to silence. It forced the implementation, tests, and README to agree on cancelled bookings.
+Working on reservations really drove that home. At a glance, the API contract for cancellations looked fine because it mirrored the confirmation endpoint, complete with a 409 response—except the underlying service could never actually return that 409. I had to cross-check the docs against the real state-transition logic, call out the mismatch, and steer the agent back to the behavior we actually wanted. Similarly, when the user-history rules changed, an old failing test turned out to be a helpful signal rather than something to patch over; it forced me to get the implementation, test suite, and README all on the same page about cancelled bookings.
 
-Browser testing taught me a second kind of audit. Six green tests across three browsers sounded convincing until a mutation check showed that a UTC browser could hide broken timezone conversion. Setting the browser to a non-UTC zone and checking both the stored instant and the displayed local time made the suite prove more. That experience changed how I read passing results: I now ask which plausible defect the test would actually detect.
+Browser testing taught me to be just as skeptical of green checkmarks. Six passing tests across three different browsers felt reassuring until a mutation check revealed that running in a UTC browser was masking a broken timezone conversion. Switching the browser to a non-UTC timezone and verifying both the stored timestamp and the rendered local time made the tests actually pull their weight. Since then, I read passing results differently—I always ask what realistic bug a test would actually catch if something broke.
 
-By the final lab, my work had shifted toward maintaining context rules, reviewing architecture boundaries, checking access control, and tracing deployment from GitHub through Render to Atlas. I still need to understand the syntax enough to challenge an agent's output, especially around transactions and identity. But the valuable skill is making requirements, code, tests, and operating evidence tell the same story. Before accepting an AI-assisted feature, I want to explain its request flow, failure paths, and verification limits without relying on the agent's confidence.
+By the final lab, most of my time went into maintaining context rules, checking architectural boundaries and access control, and tracing deployments from GitHub through Render to MongoDB Atlas. I still need a solid grasp of the syntax to push back on an agent's output, especially around transactions and identity. Ultimately, though, the most valuable skill is keeping the requirements, code, tests, and live behavior completely aligned. Before I accept any AI-assisted feature now, I make sure I can walk through its request flow, failure paths, and testing blind spots on my own, rather than just trusting how confident the agent sounds.
 
 ## 5. Final handoff actions
 
 - [x] Full local test command and coverage gates pass; CI run is green.
 - [x] Docker images, Compose stack, dependency severity gate, secret exclusion, and public endpoints checked.
-- [ ] Student reviews and personalizes the first-person reflection and final audit.
+- [x] Student reviewed and revised the first-person reflection.
 - [x] Student recorded a 5:39 [live screencast](https://drive.google.com/file/d/1eEv274v_FHbDHgWNJQVIfLeVfv36y_fy/view); its public link is in the root README.
-- [ ] Publish GitHub release `v1.0.0` from the final commit.
+- [ ] Publish GitHub release `v1.0.0` from the commit that contains this report.
 - [ ] Submit the repository URL on Canvas.

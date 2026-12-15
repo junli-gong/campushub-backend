@@ -282,4 +282,4 @@ API types are declared once in `shared/contracts.d.ts`. Because it is declaratio
 - [docs/lab9-verification.md](docs/lab9-verification.md): Lab 9 browser scenarios, cross-browser results, and review.
 - [docs/security-audit.md](docs/security-audit.md) and [docs/security-scan-results.md](docs/security-scan-results.md): Lab 10 threat model, fixes, and scan evidence.
 - [docs/deployment.md](docs/deployment.md): Lab 11 local containers, cloud URLs, deployment configuration, and live verification.
-- [docs/prompt-trajectory-report.md](docs/prompt-trajectory-report.md): Lab 12 full-system audit, context evolution, steering analysis, and reflection draft.
+- [docs/prompt-trajectory-report.md](docs/prompt-trajectory-report.md): Lab 12 full-system audit, context evolution, steering analysis, and reflection.

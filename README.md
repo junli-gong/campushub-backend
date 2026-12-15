@@ -1,26 +1,75 @@
 # CampusHub
 
-CS 5500 Labs 1–11: a MongoDB-backed reservation API, React client, authenticated bookings, browser tests, security audit, and containerized cloud deployment.
+CampusHub is a full-stack campus resource reservation system developed for CS 5500 Labs 1–12. Students can browse rooms, equipment, and labs; create and manage bookings; and see a clear conflict response when a time slot is already taken. The React client uses an authenticated Express API backed by a MongoDB replica set. The repository contains the source, API contract, tests, Docker configuration, cloud deployment definition, and [final engineering audit](docs/prompt-trajectory-report.md).
 
-## Setup
+## Executive overview
 
-Requires Node.js >=24.21.0, npm >=11.19.1, and Docker Desktop running (or another MongoDB replica set).
+```mermaid
+flowchart LR
+    Browser["React client"] --> Fetch["Typed API wrapper"]
+    Fetch --> Routes["Express routes"]
+    Routes --> Controllers["Controllers"]
+    Controllers --> Services["Services and booking transactions"]
+    Services --> Models["Mongoose models"]
+    Models --> DB[("MongoDB replica set")]
+    Contracts["shared/contracts.d.ts"] -. "type-only imports" .-> Fetch
+    Contracts -. "type-only imports" .-> Controllers
+```
+
+The backend keeps HTTP routing, response handling, business rules, and persistence in separate layers. Booking transactions serialize competing requests against the same resource. Signed two-hour demo tokens bind reservation operations to a student ID. The public deployment uses a Render static client, a Render Docker API, and a dedicated MongoDB Atlas cluster; see [deployment details](docs/deployment.md) and [security limitations](docs/security-audit.md).
+
+## Live deployment
+
+- [Open the CampusHub app](https://junli-campushub.onrender.com)
+- [Check the API health endpoint](https://junli-campushub-api.onrender.com/api/v1/health)
+- [View the production repository](https://github.com/junli-gong/campushub-backend)
+
+The free API service may need a short wake-up period. Health reports process liveness; a separate [resource request](https://junli-campushub-api.onrender.com/api/v1/resources) exercises the database-backed read path. To create bookings, sign in with a short-lived token issued by a trusted operator as described below.
+
+## Quick start
+
+### Docker Compose: complete local stack
+
+Install Docker Desktop (or a compatible Docker/Compose setup). From the repository root:
+
+```sh
+cp -n .env-example .env    # Preserve an existing .env; merge missing keys if needed.
+openssl rand -hex 32       # Paste the generated value after JWT_SECRET= in .env.
+docker compose up --build -d
+docker compose ps
+```
+
+Open **http://localhost:3000**. The direct API health URL is **http://localhost:5000/api/v1/health**. The backend image seeds four resources at startup, and Nginx proxies the browser's `/api/` requests to the backend. Stop with `docker compose down`; this keeps the MongoDB volume and existing bookings. If host port 5000 is occupied, set `CAMPUSHUB_API_HOST_PORT=5050` in `.env` before starting; the frontend still works at port 3000. Do not remove the database volume during routine setup.
+
+### Standard Node execution
+
+Requires Node.js **>=24.21.0**, npm **>=11.19.1**, and either Docker Desktop for the local MongoDB replica set or an existing MongoDB replica set. From the repository root:
 
 ```sh
 npm ci
 npm --prefix client ci
-cp .env-example .env
-npm run db:up
+cp -n .env-example .env    # Preserve an existing .env; merge missing keys if needed.
+openssl rand -hex 32       # Paste the generated value after JWT_SECRET= in .env.
+npm run db:up              # Skip only when MONGODB_URI points to your own replica set.
 npm run seed
-# Set JWT_SECRET in .env to a random value from: openssl rand -hex 32
 npm run dev
 ```
 
-If you already have `.env`, merge the settings from `.env-example` instead of overwriting your configuration. The first `db:up` downloads the MongoDB image, starts a single-node `rs0` replica set, and waits for initialization. MongoDB is exposed only on `127.0.0.1:27017` and uses a persistent Docker volume. The local database has no authentication; it is a development environment.
+In a second terminal, run `npm --prefix client run dev`, then open **http://127.0.0.1:5173**. The API runs at **http://127.0.0.1:3000** by default. Vite proxies `/api` to it. If you use an external replica set, set `MONGODB_URI` in `.env` before `npm run seed`; the database must support transactions. The local `db:up` command initializes a persistent single-node `rs0` replica set bound to loopback. It has no authentication and is for development only. The seed inserts missing resources without overwriting resources or reservations; API startup initializes indexes before opening the listener. Tests create separate temporary databases and do not need `.env` or the local stack.
 
-The API requires a real replica set **and seeded resources**; the application has no in-memory fallback. The seed command inserts missing `res-101` through `res-104` without overwriting existing resources or deleting reservations. Restarting the API retains bookings. Startup connects and initializes model indexes before opening the HTTP port; a failed connection exits with an error.
+### Environment variables
 
-`PORT` defaults to 3000. `MONGODB_URI` and a random `JWT_SECRET` of at least 32 bytes are required. Tests start their own temporary replica sets and need no `.env`, Docker, or existing database (see [Testing](#testing)). Environment reads are centralized in `src/config/environment.ts`.
+| Variable                  | Where used                   | Meaning                                                                                                                             |
+| ------------------------- | ---------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `MONGODB_URI`             | API / `.env` / Render secret | MongoDB replica-set connection string; required for normal API startup. Never commit a production URI.                              |
+| `JWT_SECRET`              | API / `.env` / Render secret | Random secret of at least 32 bytes for demo token signing and verification; required. Generate locally with `openssl rand -hex 32`. |
+| `PORT`                    | Standard Node API            | API listener port, default `3000`; the Docker image sets `5000`.                                                                    |
+| `CLIENT_ORIGIN`           | API                          | Exact allowed browser origin, such as `https://junli-campushub.onrender.com`; blank locally when using same-origin proxy.           |
+| `CAMPUSHUB_API_HOST_PORT` | Docker Compose               | Optional direct host API port; default `5000`.                                                                                      |
+| `CAMPUSHUB_API_ORIGIN`    | Local Vite                   | Optional proxy target if the Node API does not use port 3000.                                                                       |
+| `VITE_API_ORIGIN`         | Static client build          | Public API origin embedded at build time for Render; local Vite/Compose clients use their proxy instead.                            |
+
+Among environment files, only [.env-example](.env-example) is versioned. Real `.env` files, production database credentials, JWT secrets, and access tokens stay outside Git. Render supplies `MONGODB_URI` and `JWT_SECRET` as service environment variables; `render.yaml` records their names, not values. Environment parsing is centralized in `src/config/environment.ts`.
 
 ## Demo access tokens
 
@@ -95,7 +144,7 @@ Both PATCH routes take no body and return the full reservation with 200. Repeati
 
 ## Frontend
 
-The client in [`client/`](client/) uses React, TypeScript, Vite, native fetch, and CSS Modules, and calls the authenticated API above. With the API running (see Setup), open a **second terminal** at the repository root:
+The client in [`client/`](client/) uses React, TypeScript, Vite, native fetch, and CSS Modules, and calls the authenticated API above. With the API running (see Quick start), open a **second terminal** at the repository root:
 
 ```sh
 npm --prefix client run dev
@@ -124,9 +173,11 @@ npm --prefix client run preview
 ## Testing
 
 ```sh
-npm test                 # Jest suites, then the Node regression suite
-npm run test:coverage    # Jest with coverage gates; same result as npx jest --coverage
-npm run test:regression  # Node architecture, model, and HTTP suite only
+npx playwright install chromium firefox webkit  # Once per machine; see Linux note below.
+npm test                # Backend Jest + regression, client unit, and Playwright E2E.
+npm run test:backend    # Coverage-gated Jest and Node regression suites only.
+npm run test:coverage   # Jest with service/controller coverage gates.
+npm run test:regression # Node architecture, model, and HTTP suite only.
 ```
 
 `mongodb-memory-server` starts a disposable single-node replica set with WiredTiger, so the booking transactions run for real; it uses temporary storage rather than keeping every byte in RAM. The MongoDB binary (8.0.16, the same 8.0 series as the Compose image) is pinned in `package.json` under `config.mongodbMemoryServer`. `npm ci`, or the first test run, downloads it once (network access and a supported platform are required), and later runs reuse the cache. Each suite uses a generated `campushub_test_*` database and stops its server on teardown.
@@ -135,7 +186,7 @@ npm run test:regression  # Node architecture, model, and HTTP suite only
 - `src/services/__tests__/`: service and validation cases, including 32 deterministic millisecond interval cases and eight concurrent duplicate booking attempts against real transactions.
 - `src/routes/__tests__/`: Supertest HTTP cases.
 - `src/tests/`: the original Node suite, which `src/test/run-regression.ts` runs against its own temporary replica set.
-- Coverage includes every production file in `src/services/` and `src/controllers/`; each directory must reach 81% statements and branches. `coverage/index.html` is generated and ignored by Git.
+- Coverage includes every production file in `src/services/` and `src/controllers/`; each directory must reach 81% statements and branches. The latest audit measured 100% lines, statements, branches, and functions **within those configured directories**, not across the whole repository. `coverage/index.html` is generated and ignored by Git.
 
 ### Browser reservation journeys
 
@@ -154,22 +205,13 @@ The [Gherkin scenarios](e2e/scenarios/reservation.feature) and [Playwright specs
 
 ## Containers and cloud deployment
 
-`Dockerfile` and `client/Dockerfile` build production backend and Nginx frontend images. The full stack is defined in `docker-compose.yml`; it retains the existing `campushub-lab3` MongoDB volume and replica set. Put a random `JWT_SECRET` in the ignored `.env` before starting it:
-
-```sh
-npm run stack:up
-# Frontend: http://localhost:3000
-# API health: http://localhost:5000/api/v1/health
-npm run stack:down
-```
-
-The API container listens on port 5000. If host port 5000 is busy, set `CAMPUSHUB_API_HOST_PORT=5050` in `.env` and use that port for direct API checks; the frontend still proxies to the API container. `stack:down` retains the MongoDB data volume. `npm run db:up` starts only MongoDB and its replica-set initializer for the non-containerized development flow.
+`Dockerfile` and `client/Dockerfile` build production backend and Nginx frontend images. The full stack is defined in `docker-compose.yml` and retains the `campushub-lab3` MongoDB volume and replica set. Follow the [Docker Compose quick start](#docker-compose-complete-local-stack), or use the equivalent npm wrappers `npm run stack:up` and `npm run stack:down`. The API container listens on port 5000; `npm run db:up` starts only MongoDB for standard Node execution.
 
 The live Render frontend, Docker API, and dedicated free MongoDB Atlas cluster are described in [docs/deployment.md](docs/deployment.md). Cloud secrets are configured in Render and kept in an ignored local `.env.production.local`; `render.yaml` contains only variable names and public URLs. The repository stays public so the instructor can open it.
 
 ## Continuous integration
 
-`.github/workflows/ci.yml` runs high-severity dependency audits, lint, types, formatting, CI runner tests, build, application tests and coverage on pushes/PRs to main. Test failures upload `test-results.log` and preserve the failed CI status. A separate job runs both browser journeys in Chromium, Firefox, and WebKit and uploads traces on failure.
+`.github/workflows/ci.yml` runs high-severity dependency audits, lint, types, formatting, CI runner tests, build, backend coverage/regression, client unit tests, and Playwright browser tests on pushes/PRs to main. Test failures upload `test-results.log` and preserve the failed CI status. A separate job runs both browser journeys in Chromium, Firefox, and WebKit and uploads traces on failure.
 
 For owner-authored, same-repository PRs changing only `reservation.service.ts`, the conditional auto-fix job runs a local Ollama `qwen2.5-coder:7b` model on the failure log, source and diff. No external model API key is needed. The runner loads from the trusted PR base, validates a bounded exact replacement, reruns the unchanged checks/tests/coverage, and only then pushes `fix/auto-heal-<run_id>` and creates a PR against the broken branch. An explicit workflow dispatch independently checks the repair branch because bot-created PRs do not trigger normal PR workflows.
 
@@ -186,7 +228,8 @@ The repository must enable GitHub's combined **Allow GitHub Actions to create an
 - `npm run auth:token -- USER_ID`: issue a two-hour demo JWT from the configured secret on a trusted terminal.
 - `npm audit --audit-level=high`: fail on high or critical backend dependency findings; use `npm --prefix client audit --audit-level=high` for the client.
 - `npm run check`: strict type checking (including `shared/` declarations), architecture-aware ESLint, and Prettier.
-- `npm test`: Jest service and Supertest HTTP tests, then `npm run test:regression`.
+- `npm test`: coverage-gated Jest, Node regression, client unit, and Playwright E2E suites.
+- `npm run test:backend`: coverage-gated Jest and Node regression suites only (used by the backend CI job).
 - `npm run test:coverage`: Jest coverage with >80% statement/branch gates for services and controllers.
 - `npm run test:regression`: original Node HTTP/database/model/architecture tests on their own ephemeral replica set.
 - `npm run ci:check`: type-check and test the CI repair scripts in `.github/scripts/`.
@@ -238,3 +281,5 @@ API types are declared once in `shared/contracts.d.ts`. Because it is declaratio
 - [docs/lab9-verification.md](docs/lab9-verification.md): Lab 9 browser scenarios, cross-browser results, and review.
 - [docs/security-audit.md](docs/security-audit.md) and [docs/security-scan-results.md](docs/security-scan-results.md): Lab 10 threat model, fixes, and scan evidence.
 - [docs/deployment.md](docs/deployment.md): Lab 11 local containers, cloud URLs, deployment configuration, and live verification.
+- [docs/prompt-trajectory-report.md](docs/prompt-trajectory-report.md): Lab 12 full-system audit, context evolution, steering analysis, and reflection draft.
+- [docs/lab12-screencast-guide.md](docs/lab12-screencast-guide.md): one-take recording checklist and narration plan.

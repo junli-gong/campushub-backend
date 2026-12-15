@@ -1,6 +1,6 @@
 # CampusHub prompt trajectory and final system audit
 
-**Audit date:** 2026-12-14. **Repository:** [junli-gong/campushub-backend](https://github.com/junli-gong/campushub-backend). **Evidence:** Git history, the current source and configuration, earlier lab review records, local checks, Docker Compose, public endpoints, and [GitHub Actions workflow](https://github.com/junli-gong/campushub-backend/actions/workflows/ci.yml). The personal reflection below is a draft for the student to review in their own voice before submission. The screencast and its public link are still pending.
+**Audit date:** 2026-12-14. **Repository:** [junli-gong/campushub-backend](https://github.com/junli-gong/campushub-backend). **Evidence:** Git history, the current source and configuration, earlier lab review records, local checks, Docker Compose, public endpoints, and [GitHub Actions workflow](https://github.com/junli-gong/campushub-backend/actions/workflows/ci.yml). The personal reflection below is a draft for the student to review in their own voice before submission. The [screencast demonstration](https://drive.google.com/file/d/1eEv274v_FHbDHgWNJQVIfLeVfv36y_fy/view) is public.
 
 ## 1. Full-SDLC audit
 
@@ -63,5 +63,6 @@ By the final lab, my work had shifted toward maintaining context rules, reviewin
 - [x] Full local test command and coverage gates pass; CI run is green.
 - [x] Docker images, Compose stack, dependency severity gate, secret exclusion, and public endpoints checked.
 - [ ] Student reviews and personalizes the first-person reflection and final audit.
-- [ ] Student records one unedited, approximately five-minute live screencast using [the recording guide](lab12-screencast-guide.md), then supplies a publicly accessible URL.
-- [ ] Add that URL to the root README, publish GitHub release `v1.0.0` from the final commit, and submit the repository URL on Canvas.
+- [x] Student recorded a 5:39 [live screencast](https://drive.google.com/file/d/1eEv274v_FHbDHgWNJQVIfLeVfv36y_fy/view); its public link is in the root README.
+- [ ] Publish GitHub release `v1.0.0` from the final commit.
+- [ ] Submit the repository URL on Canvas.

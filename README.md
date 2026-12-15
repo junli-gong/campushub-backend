@@ -22,6 +22,7 @@ The backend keeps HTTP routing, response handling, business rules, and persisten
 
 - [Open the CampusHub app](https://junli-campushub.onrender.com)
 - [Check the API health endpoint](https://junli-campushub-api.onrender.com/api/v1/health)
+- [Watch the screencast demonstration](https://drive.google.com/file/d/1eEv274v_FHbDHgWNJQVIfLeVfv36y_fy/view) (5:39, no sign-in required)
 - [View the production repository](https://github.com/junli-gong/campushub-backend)
 
 The free API service may need a short wake-up period. Health reports process liveness; a separate [resource request](https://junli-campushub-api.onrender.com/api/v1/resources) exercises the database-backed read path. To create bookings, sign in with a short-lived token issued by a trusted operator as described below.
@@ -282,4 +283,3 @@ API types are declared once in `shared/contracts.d.ts`. Because it is declaratio
 - [docs/security-audit.md](docs/security-audit.md) and [docs/security-scan-results.md](docs/security-scan-results.md): Lab 10 threat model, fixes, and scan evidence.
 - [docs/deployment.md](docs/deployment.md): Lab 11 local containers, cloud URLs, deployment configuration, and live verification.
 - [docs/prompt-trajectory-report.md](docs/prompt-trajectory-report.md): Lab 12 full-system audit, context evolution, steering analysis, and reflection draft.
-- [docs/lab12-screencast-guide.md](docs/lab12-screencast-guide.md): one-take recording checklist and narration plan.
